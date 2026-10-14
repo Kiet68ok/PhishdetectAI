@@ -1,0 +1,93 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-phishdetect}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-phishdetect}
+    volumes:
+      - phishdetect_demo_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-phishdetect} -d ${POSTGRES_DB:-phishdetect}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  pgweb:
+    image: sosedoff/pgweb:latest
+    command:
+      - /usr/bin/pgweb
+      - --bind=0.0.0.0
+      - --listen=8082
+      - --url=postgres://${POSTGRES_USER:-phishdetect}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-phishdetect}?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8082:8082"
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  c3:
+    build:
+      context: ./c3-service
+    image: phishdetect-c3:local
+    environment:
+      C3_THREADS: "4"
+      OMP_NUM_THREADS: "4"
+      C3_MODEL_REVISION: seed0-v2
+      C3_API_KEY: ${C3_API_KEY:-}
+    volumes:
+      - ./c3-service/vendor:/opt/c3/vendor:ro
+    mem_limit: 4g
+    cpus: 4
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+    image: phishdetect:local
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-phishdetect}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-phishdetect}
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env}
+      ENV: demo
+      EMAIL_PROVIDER: c3
+      URL_PROVIDER: c3_url
+      C3_BASE_URL: http://c3:8001
+      C3_API_KEY: ${C3_API_KEY:-}
+      C3_MODEL: c3-ft
+      C3_MODEL_REVISION: seed0-v2
+      FRONTEND_DIST: /app/frontend_dist
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      c3:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:18000:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+volumes:
+  phishdetect_demo_data:

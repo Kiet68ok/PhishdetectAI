@@ -1,0 +1,17 @@
+**/node_modules
+**/dist
+**/__pycache__
+**/.venv
+**/.env
+**/.env.*
+**/test-results
+**/playwright-report
+.git
+.claude
+.tmp
+*.zip
+*.sql
+*.docx
+c3-service/vendor
+c3-service/runtime-reports
+c3-service/runtime.env

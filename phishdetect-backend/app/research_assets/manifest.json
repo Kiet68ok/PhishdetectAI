@@ -1,0 +1,53 @@
+{
+  "provenance": "ATTT supplied results - not rerun",
+  "files": {
+    "main": {
+      "filename": "T03_main_results.csv",
+      "archive_member": "C3Phish_experiment_v2/results/tables/T03_main_results.csv",
+      "sha256": "6ea955fc40dcfd368f5ec51fd3ea56dd3c354a5b62354b2fb8b334b211f3af7b",
+      "bytes": 2862
+    },
+    "verified": {
+      "filename": "T03_verified_results.csv",
+      "archive_member": "C3Phish_experiment_v2/results/tables/T03_verified_results.csv",
+      "sha256": "a3839ca5b322df151dbdba5c111b54c3b88221c99460320daf7f31baf53af54b",
+      "bytes": 2432
+    },
+    "latency": {
+      "filename": "T11_latency.csv",
+      "archive_member": "C3Phish_experiment_v2/results/tables/T11_latency.csv",
+      "sha256": "ef5c7d6685cb0032b272d008672deea36441f8cf952e079471cdc41749368913",
+      "bytes": 685
+    },
+    "deployment": {
+      "filename": "deployment_check.json",
+      "archive_member": "C3Phish_experiment_v2/results/deployment_check.json",
+      "sha256": "dc5000e35a3f76ae9ca957f86284bf1ba61f5704f7369c6998199b62fa18e3d9",
+      "bytes": 1042
+    },
+    "report": {
+      "filename": "REPORT_v2.md",
+      "archive_member": "C3Phish_experiment_v2/results/REPORT_v2.md",
+      "sha256": "0b04b62b69a9e0de4e2a6e04097ca14c99b4d0bdd24a626bbcff4084691e3fbe",
+      "bytes": 41963
+    },
+    "roc": {
+      "filename": "F02_roc_lowfpr.png",
+      "archive_member": "C3Phish_experiment_v2/results/figures/F02_roc_lowfpr.png",
+      "sha256": "b987ee3cc6b12428280ea4cce745927c220dddd3a5fd7e8c2ee1e2853da007f3",
+      "bytes": 72892
+    },
+    "validity": {
+      "filename": "F04_conformal_validity.png",
+      "archive_member": "C3Phish_experiment_v2/results/figures/F04_conformal_validity.png",
+      "sha256": "7f2a1ca5dd8b4acec40663013f7cfdf4b59bfd574e52748f2295ebba3cab8a92",
+      "bytes": 129923
+    },
+    "cascade": {
+      "filename": "F05_cascade.png",
+      "archive_member": "C3Phish_experiment_v2/results/figures/F05_cascade.png",
+      "sha256": "3bd3a5a39279381c9d994063e602b84cfb91f39e6512650adb4a7bcb01b6f03e",
+      "bytes": 60516
+    }
+  }
+}

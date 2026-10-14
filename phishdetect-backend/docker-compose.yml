@@ -1,0 +1,46 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: phishdetect-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-phishdetect}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in phishdetect-backend/.env}
+      POSTGRES_DB: ${POSTGRES_DB:-phishdetect}
+    ports:
+      - "5432:5432"
+    volumes:
+      - phishdetect_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-phishdetect} -d ${POSTGRES_DB:-phishdetect}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: phishdetect-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Local-only database viewer. Anyone who can reach this port can inspect and modify the database.
+  pgweb:
+    image: sosedoff/pgweb:latest
+    container_name: phishdetect-dbviewer
+    command:
+      - /usr/bin/pgweb
+      - --bind=0.0.0.0
+      - --listen=8081
+      - --url=postgres://${POSTGRES_USER:-phishdetect}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in phishdetect-backend/.env}@postgres:5432/${POSTGRES_DB:-phishdetect}?sslmode=disable
+    ports:
+      - "127.0.0.1:8081:8081"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  phishdetect_pg_data:

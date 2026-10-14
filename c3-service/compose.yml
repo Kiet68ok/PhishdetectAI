@@ -1,0 +1,19 @@
+services:
+  c3:
+    build: .
+    image: phishdetect-c3:local
+    container_name: phishdetect-c3
+    ports:
+      - "127.0.0.1:8001:8001"
+    env_file:
+      - path: runtime.env
+        required: false
+    environment:
+      C3_THREADS: "4"
+      OMP_NUM_THREADS: "4"
+      C3_MODEL_REVISION: seed0-v2
+    volumes:
+      - ./vendor:/opt/c3/vendor:ro
+    mem_limit: 4g
+    cpus: 4
+    restart: unless-stopped

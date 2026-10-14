@@ -1,0 +1,8 @@
+vendor
+runtime-reports
+runtime.env
+.venv
+__pycache__
+tests
+vendor-manifest.json
+*.py[cod]
