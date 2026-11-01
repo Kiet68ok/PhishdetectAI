@@ -11,6 +11,7 @@ const tabs = new Map([
 let activeTabId = 1;
 let failGmailInjection = false;
 let denyApiPermission = false;
+let urlIdentity = "a".repeat(64);
 const requests = [];
 const badges = [];
 const openedTabs = [];
@@ -37,6 +38,7 @@ globalThis.chrome = {
     contains: async permission => !(denyApiPermission &&
       permission.origins?.includes("http://127.0.0.1/*")),
     remove: async () => true,
+    onAdded: event("permissionsAdded"),
     onRemoved: event("permissionsRemoved"),
   },
   tabs: {
@@ -84,6 +86,7 @@ globalThis.chrome = {
 };
 
 globalThis.fetch = async (url, options) => {
+  if (url.endsWith("/api/url-engine")) return { ok: true, json: async () => ({ status: "ready", provider: "c3_url", inference_fingerprint: urlIdentity }) };
   const body = JSON.parse(options.body);
   requests.push({ url, body });
   const result = url.endsWith("/api/check-email")
@@ -97,7 +100,7 @@ globalThis.fetch = async (url, options) => {
       }
     : {
         url: body.url, is_phishing: false, risk_score: 0.2,
-        details: { provider: "c3_url", threshold: 0.5 },
+        details: { provider: "c3_url", threshold: 0.5, inference_fingerprint: urlIdentity },
       };
   return { ok: true, json: async () => result };
 };
@@ -157,7 +160,7 @@ test("navigation, SPA routes, tab changes, deduplication and Gmail scan use real
   });
   const repeated = await send({ type: "GMAIL_EMAIL_OPEN", email }, sender);
   assert.equal(repeated.status, "suspicious");
-  assert.equal(requests.length, 4, "The same open email must use the short-lived cache.");
+  assert.equal(requests.length, 5, "Completed email results cannot be reused without a verifiable model identity.");
   assert.equal(session.get("email:3").status, "suspicious");
   assert.equal(session.get("email:3").result.analysis.explain, undefined,
     "Email explanation text must not be persisted in extension storage.");
@@ -213,13 +216,14 @@ test("document-start guard registration and one-time continue bypass do not resc
   assert.deepEqual(globalThis.registeredGuard.js, ["overlay-ui.js", "page-guard.js"]);
 
   const url = "https://danger.test/login";
+  const before = requests.length;
   tabs.set(1, { id: 1, active: true, url });
   const sender = { tab: { id: 1 }, url };
   const bypass = await send({ type: "PAGE_GUARD_CONTINUE", url }, sender);
   assert.deepEqual(bypass, { ok: true });
   const state = await send({ type: "PAGE_GUARD_SCAN", url }, sender);
   assert.equal(state.status, "bypassed");
-  assert.equal(requests.length, 4, "A confirmed one-time bypass must not trigger another API scan.");
+  assert.equal(requests.length, before, "A confirmed one-time bypass must not trigger another API scan.");
 });
 
 test("unknown URL verdicts do not turn into safe state", async () => {
@@ -352,4 +356,92 @@ test("revoking Gmail access stops content scripts and clears email state", async
   assert.ok(tabMessages.slice(before).some(({ message }) => message.type === "DISABLE_GMAIL"),
     "Already injected Gmail scripts must stop observing message contents after permission revocation.");
   assert.equal([...session.keys()].some(key => key === "latestEmail" || key.startsWith("email:")), false);
+});
+
+test("URL cache cannot hide a changed model identity or missing metadata", async () => {
+  const url = "https://identity.example.test/";
+  const sender = {tab: {id: 10}, url};
+  tabs.set(10, {id: 10, url});
+  storedLocal.autoUrlScan = true;
+  const before = requests.length;
+  try {
+    await send({type: "PAGE_GUARD_SCAN", url}, sender);
+    await send({type: "PAGE_GUARD_SCAN", url}, sender);
+    assert.equal(requests.length, before + 1);
+    urlIdentity = "b".repeat(64);
+    await send({type: "PAGE_GUARD_SCAN", url}, sender);
+    assert.equal(requests.length, before + 2, "A new model must invalidate both tab and shared URL caches.");
+    urlIdentity = null;
+    await send({type: "PAGE_GUARD_SCAN", url}, sender);
+    await send({type: "PAGE_GUARD_SCAN", url}, sender);
+    assert.equal(requests.length, before + 4, "Unknown model identity cannot authorize cache reuse.");
+  } finally { urlIdentity = "a".repeat(64); tabs.delete(10); }
+});
+
+test("cached auto URL results retain the current redaction disclosure", async () => {
+  const plain = "https://redaction.example.test/";
+  tabs.set(11, {id: 11, url: plain});
+  storedLocal.autoUrlScan = true;
+  const before = requests.length;
+  await send({type: "PAGE_GUARD_SCAN", url: plain}, {tab: {id: 11}, url: plain});
+  const url = plain + "?private=value";
+  tabs.set(11, {id: 11, url});
+  await send({type: "PAGE_GUARD_SCAN", url}, {tab: {id: 11}, url});
+  assert.equal(requests.length, before + 1);
+  assert.equal(session.get("tab:11").redacted, true);
+  assert.equal(session.get("tab:11").url, plain);
+  tabs.delete(11);
+});
+
+test("email deduplicates only in-flight requests and never hides model changes or failures", async () => {
+  const priorFetch = globalThis.fetch;
+  const priorEnabled = storedLocal.autoEmailScan;
+  storedLocal.autoEmailScan = true;
+  const sender = { tab: { id: 12 }, url: "https://mail.google.com/mail/u/0/#inbox/model-fixture" };
+  const email = { sender: "fixture@example.test", subject: "Model fixture", body: "Synthetic message." };
+  let calls = 0;
+  let release;
+  let fail = false;
+  // Deliberately synthetic model versions and scores: these test transport only.
+  let response = {
+    scan_id: "fixture-v1", scan_type: "email", result_label: "safe", confidence_score: .11,
+    risk_level: "low", model_version: "fixture:v1", analysis: { provider: "c3", zone: 0, has_header: false },
+  };
+  globalThis.fetch = async (url, options) => {
+    calls++;
+    assert.equal(url, "http://127.0.0.1:18000/api/check-email");
+    assert.deepEqual(JSON.parse(options.body), email);
+    if (fail) throw new TypeError("Synthetic offline failure");
+    if (calls === 1) await new Promise(resolve => { release = resolve; });
+    return { ok: true, json: async () => structuredClone(response) };
+  };
+  try {
+    const pendingA = send({ type: "GMAIL_EMAIL_OPEN", email }, sender);
+    const pendingB = send({ type: "GMAIL_EMAIL_OPEN", email }, sender);
+    for (let i = 0; i < 100 && !release; i++) await delay(10);
+    assert.equal(typeof release, "function");
+    await delay(50);
+    assert.equal(calls, 1, "Concurrent identical requests must share in-flight work.");
+    release();
+    const [first, duplicate] = await Promise.all([pendingA, pendingB]);
+    assert.deepEqual(duplicate, first);
+    assert.equal(first.result.confidence_score, .11);
+    assert.equal(first.status, "safe");
+    response = { ...response, model_version: "fixture:v2", confidence_score: .89,
+      result_label: "malicious", risk_level: "high", analysis: { ...response.analysis, zone: 2 } };
+    const next = await send({ type: "GMAIL_EMAIL_OPEN", email }, sender);
+    assert.equal(calls, 2, "G4: reopening must reach the API even inside the former cache TTL.");
+    assert.equal(next.result.model_version, "fixture:v2");
+    assert.equal(next.result.confidence_score, .89);
+    assert.equal(next.status, "malicious");
+    assert.deepEqual(next.result.analysis, response.analysis);
+    fail = true;
+    const failed = await send({ type: "GMAIL_EMAIL_OPEN", email }, sender);
+    assert.equal(calls, 3);
+    assert.equal(failed.status, "error", "A previous successful result must not mask an upstream failure.");
+  } finally {
+    release?.();
+    globalThis.fetch = priorFetch;
+    storedLocal.autoEmailScan = priorEnabled;
+  }
 });

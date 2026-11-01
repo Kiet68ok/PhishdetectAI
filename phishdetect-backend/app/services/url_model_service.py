@@ -22,6 +22,8 @@ class Details(StrictPayload):
     threshold: float = Field(gt=0, lt=1)
     model: str
     model_revision: str = Field(max_length=30, pattern=r"^[A-Za-z0-9._-]+$")
+    # Older C3 deployments can still predict, but their responses cannot be cached.
+    inference_fingerprint: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     note: str
     features: dict[str, float]
     top_factors: list[Factor]
@@ -62,14 +64,31 @@ def public_analysis(prediction: dict):
             "url": prediction["url"], "is_phishing": prediction["is_phishing"], "risk_score": prediction["risk_score"]}
 
 
+class RuntimeInfo(StrictPayload):
+    status: Literal["ready"]
+    provider: Literal["c3_url"]
+    model_revision: str = Field(max_length=30, pattern=r"^[A-Za-z0-9._-]+$")
+    threshold: float = Field(gt=0, lt=1)
+    inference_fingerprint: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+
+
+async def runtime_info() -> RuntimeInfo:
+    data = await request_c3("GET", "/api/v1/url-info", timeout=5)
+    try:
+        info = RuntimeInfo.model_validate(data)
+        if settings.C3_MODEL_REVISION != "unversioned" and info.model_revision != settings.C3_MODEL_REVISION:
+            raise ValueError("Unexpected model revision")
+        return info
+    except (ValueError, ValidationError):
+        raise HTTPException(502, "URL model information is incomplete or has an unexpected version.") from None
+
+
 async def connection_status():
     base = {"provider": settings.URL_PROVIDER, "default_model": "c3-url"}
     if not settings.C3_BASE_URL.strip():
         return {**base, "status": "not_configured", "message": "URL model is not connected."}
     try:
-        data = await request_c3("GET", "/api/v1/url-info", timeout=5)
-        if data.get("provider") != "c3_url" or data.get("status") != "ready":
-            raise HTTPException(502, "URL model information is incomplete.")
-        return {**base, "status": "ready", "message": "C3 XGBoost URL channel is connected. Analysis does not visit the URL."}
+        info = await runtime_info()
+        return {**base, **info.model_dump(), "message": "C3 XGBoost URL channel is connected. Analysis does not visit the URL."}
     except HTTPException as exc:
         return {**base, "status": "unavailable", "message": exc.detail}

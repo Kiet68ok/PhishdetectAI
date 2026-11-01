@@ -8,14 +8,15 @@ export function C3Decision({ analysis: a }: { analysis: C3Analysis }) {
   return <section className="c3-decision evidence-decision" aria-label="Kết luận của mô hình email">
     <div className="evidence-heading"><span className="evidence-heading-icon"><Layers size={17} /></span><h3>Chi tiết kết luận</h3><span className="evidence-badge">Cascade hai tầng</span></div>
     <div className="evidence-stages">
-      <div className="evidence-stage"><div className="evidence-stage-heading"><span>01</span><h4>Phân tích nhanh</h4><span className="evidence-stage-state"><Check size={12} />Hoàn tất</span></div><strong>{a.p_stage1.toFixed(4)}</strong><p>Tín hiệu văn bản, URL và tiêu đề</p></div>
+      <div className="evidence-stage"><div className="evidence-stage-heading"><span>01</span><h4>Phân tích nhanh</h4><span className="evidence-stage-state"><Check size={12} />Hoàn tất</span></div><strong>{a.p_stage1.toFixed(4)}</strong><p>Tín hiệu văn bản, URL và header email</p></div>
       <div className={`evidence-stage ${stageTwoRan ? "" : "stage-skipped"}`}><div className="evidence-stage-heading"><span>02</span><h4>Phân tích chuyên sâu</h4><span className="evidence-stage-state">{stageTwoRan ? <><Check size={12} />Hoàn tất</> : <><Minus size={12} />Không cần thiết</>}</span></div><strong>{a.p_stage2 === null ? "Đã bỏ qua" : a.p_stage2.toFixed(4)}</strong><p>{a.p_stage2 === null ? "Dừng sớm sau tầng một" : a.meta.model === "c3-ft" ? "DistilBERT đã tinh chỉnh" : "Bộ mã hóa DistilBERT cố định"}</p></div>
     </div>
     <div className="evidence-flags" aria-label="Cờ quyết định đã hiệu chuẩn">
       <div className={a.flag_alpha_1pct ? "flag-active" : ""}><ShieldCheck size={15} /><span>Cờ chính <small>α = 1%</small></span><b>{a.flag_alpha_1pct ? "Đã gắn cờ" : "Không gắn cờ"}</b></div>
       <div className={a["flag_alpha_0.1pct"] ? "flag-active" : ""}><ShieldCheck size={15} /><span>Cờ nghiêm ngặt <small>α = 0.1%</small></span><b>{a["flag_alpha_0.1pct"] ? "Đã gắn cờ" : "Không gắn cờ"}</b></div>
     </div>
-    <div className="evidence-input-signals"><span><Link2 size={14} />{a.n_urls} liên kết được nhúng</span><span><MailCheck size={14} />{a.has_header ? "Có thông tin tiêu đề" : "Thông tin tiêu đề còn hạn chế"}</span></div>
+    <div className="evidence-input-signals"><span><Link2 size={14} />{a.n_urls} liên kết được nhúng</span><span><MailCheck size={14} />{a.has_header ? "Có header email gốc" : "Chưa cung cấp header email gốc"}</span></div>
+    {!a.has_header && <p className="evidence-partial-note"><Info size={14} /><span>Thiếu header/MIME gốc; kết quả có thể khác email đầy đủ. Ưu tiên tải tệp .eml. Không thể suy ra độ tin cậy của riêng email này từ điểm số.</span></p>}
     <p className="evidence-footnote">Điểm số là đầu ra của mô hình, không phải xác suất phishing được đo lường.</p>
     <details className="evidence-disclosure">
       <summary>Chi tiết quyết định và hiệu chuẩn <span>Cách hoạt động của các cờ</span></summary>
@@ -26,7 +27,7 @@ export function C3Decision({ analysis: a }: { analysis: C3Analysis }) {
   </section>;
 }
 
-const CHANNELS: Record<string, string> = { URL: "Tín hiệu URL", Header: "Người gửi và tiêu đề", Text: "Văn bản email", BodyStructure: "Cấu trúc nội dung" };
+const CHANNELS: Record<string, string> = { URL: "Tín hiệu URL", Header: "Header email gốc", Text: "Văn bản email", BodyStructure: "Cấu trúc nội dung" };
 export function C3Factors({ explanation: e }: { explanation: C3Explanation }) {
   const entries = Object.entries(e.channels).sort(([, a], [, b]) => Math.abs(b) - Math.abs(a));
   const scale = Math.max(0.001, ...entries.map(([, value]) => Math.abs(value)));

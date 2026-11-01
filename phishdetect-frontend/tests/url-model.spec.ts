@@ -40,6 +40,25 @@ test("URL scans show only the XGBoost score and TreeSHAP evidence", async ({ pag
   await expect(page.locator(".url-factors")).toContainText("+1.2614");
 });
 
+test("manual URL scan preserves query, fragment, escaping and the API verdict", async ({ page }) => {
+  const url = "https://EXAMPLE.test/%2fPath?mode=fixture&x=1#section";
+  const score = .123456789;
+  await setup(page);
+  let payload: unknown;
+  await page.route("**/api/check-url", route => {
+    payload = route.request().postDataJSON();
+    return route.fulfill({ json: { ...result, input_data: url, result_label: "safe",
+      confidence_score: score, risk_level: "low", analysis: { ...analysis, url, risk_score: score, is_phishing: false } } });
+  });
+  await page.goto("/url-scan");
+  await page.getByRole("textbox", { name: "URL cần kiểm tra" }).fill(url);
+  await page.getByRole("button", { name: "Phân tích URL", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Không phát hiện mối đe dọa" })).toBeVisible();
+  expect(payload).toEqual({ url });
+  await expect(page.locator(".report-score-number strong")).toHaveText("0.1235");
+  await expect(page.locator(".result-panel")).toContainText(url);
+});
+
 test("trained URL channel shows honest scores, threshold and signed model evidence", async ({ page }) => {
   await setup(page);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));

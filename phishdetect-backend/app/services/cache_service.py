@@ -5,6 +5,7 @@ import math
 from datetime import datetime, timezone
 
 import redis.asyncio as redis
+from fastapi import HTTPException
 
 from app.core.config import settings
 
@@ -43,7 +44,7 @@ def _cache_key(normalized_url: str) -> str:
     digest = hashlib.md5(normalized_url.encode("utf-8")).hexdigest()
     engine_key = f"{settings.URL_PROVIDER}:{settings.C3_MODEL_REVISION}:{settings.C3_BASE_URL}"
     namespace = hashlib.sha256(engine_key.encode()).hexdigest()[:16]
-    return f"url_cache:v5:{namespace}:{digest}"
+    return f"url_cache:v6:{namespace}:{digest}"
 
 
 async def get_cached_url_result(normalized_url: str) -> dict | None:
@@ -57,7 +58,7 @@ async def get_cached_url_result(normalized_url: str) -> dict | None:
         score = data.get("confidence")
         if isinstance(score, bool) or not isinstance(score, (float, int)) or not math.isfinite(score) or not 0 <= score <= 1:
             return None
-        from app.services.url_model_service import URLPrediction, public_analysis
+        from app.services.url_model_service import URLPrediction, public_analysis, runtime_info
         explanation = data.get("explanation") or {}
         if explanation.get("explainer_type") != "url_xgboost_treeshap":
             return None
@@ -72,6 +73,15 @@ async def get_cached_url_result(normalized_url: str) -> dict | None:
             return None
         if settings.C3_MODEL_REVISION != "unversioned" and parsed.details.model_revision != settings.C3_MODEL_REVISION:
             return None
+        if not parsed.details.inference_fingerprint:
+            return None
+        # Query the current process on every cache hit. A locally cached /info
+        # response would leave a stale window after a model or threshold change.
+        current = await runtime_info()
+        if (current.inference_fingerprint != parsed.details.inference_fingerprint
+                or current.threshold != parsed.details.threshold
+                or current.model_revision != parsed.details.model_revision):
+            return None
         # A corrupt summary must never show a different score/threshold than
         # the validated explanation and verdict. Rebuild it from one source.
         data["analysis"] = public_analysis(parsed.model_dump())
@@ -79,12 +89,15 @@ async def get_cached_url_result(normalized_url: str) -> dict | None:
         if data["risk_level"] != expected_risk or data["label"] not in {"safe", "phishing"}:
             return None
         return data
-    except (redis.RedisError, OSError, ValueError, TypeError, AttributeError):
+    except (redis.RedisError, OSError, ValueError, TypeError, AttributeError, HTTPException):
         logger.warning("URL cache unavailable; proceeding with live analysis.")
         return None
 
 
 async def set_cached_url_result(normalized_url: str, result: dict) -> None:
+    analysis = (result.get("explanation") or {}).get("analysis") or {}
+    if not analysis.get("inference_fingerprint"):
+        return
     payload = json.dumps(result, default=str)
     try:
         await get_redis().set(_cache_key(normalized_url), payload, ex=settings.URL_CACHE_TTL_SECONDS)

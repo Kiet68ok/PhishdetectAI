@@ -10,7 +10,7 @@ type Mode = "compose" | "raw" | "file";
 const PRESETS = [
   { tag: "Giả mạo lãnh đạo / BEC", subject: "URGENT: Wire transfer needed before EOD", sender: "director.finance@example.com", body: "Please act now and confirm your account, I need this wire transfer processed immediately. Click here to authorize: http://185.220.101.5/wire-authorize" },
   { tag: "Đánh cắp thông tin đăng nhập", subject: "Re-verify corporate Okta credentials", sender: "security@example.com", body: "Your session has expired. Please confirm your account and verify your login immediately: http://okta-secure-verify.kq7z.tk/signin" },
-  { tag: "Email bình thường", subject: "Your Google Cloud invoice is ready", sender: "billing@example.com", body: "Hi, your monthly billing statement is now available in the console. No action is required." },
+  { tag: "Ví dụ email hóa đơn", subject: "Your Google Cloud invoice is ready", sender: "billing@example.com", body: "Hi, your monthly billing statement is now available in the console. No action is required." },
 ];
 export function EmailScanPage() {
   const [mode, setMode] = useState<Mode>("compose");
@@ -70,7 +70,7 @@ export function EmailScanPage() {
           <div><label htmlFor="email-sender">Người gửi <span className="text-ink-dim">(không bắt buộc)</span></label><input id="email-sender" className="input-field" value={sender} maxLength={998} disabled={isLoading} placeholder="Tên <sender@example.com>" onChange={e => { setSender(e.target.value); clear(); }} /></div>
           <div><label htmlFor="email-subject">Tiêu đề email</label><input id="email-subject" aria-label="Tiêu đề email" className="input-field" value={subject} maxLength={998} disabled={isLoading} placeholder="Email viết gì?" onChange={e => { setSubject(e.target.value); clear(); }} /></div>
           <div><label htmlFor="email-body">Nội dung thư</label><textarea id="email-body" aria-label="Nội dung email" className="input-field" rows={7} value={body} maxLength={100000} disabled={isLoading} placeholder="Dán nội dung email tại đây..." onChange={e => { setBody(e.target.value); clear(); }} /></div>
-          <p className="input-tip">Có email gốc? Tải tệp .eml để giữ lại tiêu đề và cấu trúc MIME. Văn bản được dán có ít dấu hiệu phân tích hơn.</p>
+          <p className="input-tip">Thiếu header/MIME gốc; kết quả có thể khác email đầy đủ. Ưu tiên tải tệp .eml để giữ lại thông tin gốc. Tên ví dụ không phải nhãn chuẩn hay kết quả dự đoán.</p>
         </>}
         {mode === "raw" && <div><label htmlFor="raw-email">Email gốc / RFC 822</label><textarea id="raw-email" className="input-field raw-email" value={raw} maxLength={5 * 1024 * 1024} disabled={isLoading} onChange={e => { setRaw(e.target.value); clear(); }} placeholder={'From: sender@example.com\nSubject: Tiêu đề email\nContent-Type: text/plain\n\nNội dung email...'} /><p className="input-tip">Bao gồm tiêu đề gốc, một dòng trống và nội dung email.</p></div>}
         {mode === "file" && <div className="email-upload"><UploadCloud size={38} strokeWidth={1.3} /><h3>Tải email gốc lên</h3><p>Chọn tệp .eml / tối đa 5 MB</p><input aria-label="Tệp email" type="file" accept=".eml,message/rfc822" disabled={isLoading} onChange={e => { setFile(e.target.files?.[0] ?? null); clear(); }} />{file && <span className="selected-file">{file.name} / {(file.size / 1024).toFixed(1)} KB</span>}</div>}

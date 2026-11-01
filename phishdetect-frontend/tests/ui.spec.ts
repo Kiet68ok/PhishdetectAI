@@ -90,7 +90,7 @@ test("mobile pages fit the viewport and results remain reachable", async ({ page
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path).toBe(true);
   }
   await page.goto("/email-scan");
-  await page.getByRole("button", { name: /Email bình thường/ }).click();
+  await page.getByRole("button", { name: /Ví dụ email hóa đơn/ }).click();
   await page.getByRole("button", { name: "Phân tích email", exact: true }).click();
   await expect(page.locator(".result-panel")).toBeInViewport();
   await page.getByRole("tab", { name: "Bằng chứng" }).click();

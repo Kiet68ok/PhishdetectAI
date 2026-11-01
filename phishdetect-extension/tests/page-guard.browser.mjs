@@ -14,6 +14,8 @@ let browser;
 try {
   browser = await chromium.launch({ channel: "msedge", headless: true });
   const page = await browser.newPage();
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
   await page.addInitScript(() => {
     window.guardCalls = [];
     window.guardListeners = [];
@@ -29,7 +31,8 @@ try {
           if (message.url.includes("/error")) return { status: "error", message: "Backend offline." };
           if (message.url.includes("/danger")) return {
             status: "malicious",
-            url: message.url,
+            redacted: true,
+            url: message.url.split(/[?#]/, 1)[0],
             result: {
               result_label: "phishing", risk_score: 0.91, model_version: "c3-url:seed0-v2",
               details: {
@@ -64,12 +67,15 @@ try {
   await page.getByRole("button", { name: "Mở rộng thông báo" }).click();
 
   await page.evaluate(() => {
-    history.pushState({}, "", "/danger");
+    history.pushState({}, "", "/danger?private=fixture#fragment");
     window.guardListeners.forEach(listener => listener({ type: "PAGE_GUARD_ROUTE", url: location.href }));
   });
   await page.getByRole("heading", { name: "Phát hiện dấu hiệu lừa đảo" }).waitFor();
   await page.getByText("domain_entropy", { exact: true }).waitFor();
   await page.getByText("0.9100", { exact: true }).waitFor();
+  await page.getByText(/Điểm và nhãn áp dụng cho URL đã xử lý/).waitFor();
+  assert.equal(await page.locator(".target").innerText(), `http://127.0.0.1:${server.address().port}/danger`,
+    "The overlay must display the URL actually analyzed, not the original query or fragment.");
   await page.getByRole("button", { name: "Thu gọn thông báo" }).click();
   await page.locator("html > div").evaluate(element => {
     if (!element.shadowRoot.querySelector(".card").classList.contains("minimized")) throw new Error("Notification did not minimize.");
@@ -91,6 +97,7 @@ try {
   assert.equal(await page.evaluate(() => window.guardCalls.filter(call => call.type === "PAGE_GUARD_SCAN").length), 3);
   await page.evaluate(() => [...window.guardListeners].forEach(listener => listener({ type: "DISABLE_URL_GUARD" })));
   assert.equal(await page.evaluate(() => window.guardListeners.length), 0, "Disabling URL protection removes its listeners.");
+  assert.deepEqual(errors, [], "Overlay rendering must not throw in scanning or result states.");
   console.log("URL guard smoke passed: non-blocking corner notification, real result details, user controls, SPA updates, and explicit offline state.");
 } finally {
   if (browser) await browser.close();

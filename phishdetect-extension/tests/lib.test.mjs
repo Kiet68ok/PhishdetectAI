@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_API, apiBase, apiPermissionOrigin, scanUrl, sanitizeAutoUrl, readResult, requestScan, displayScore,
-  requestEmailScan, readEmailResult, webBase, sharedScanUrl,
+  requestEmailScan, readEmailResult, webBase, sharedScanUrl, requestUrlIdentity,
 } from "../lib.mjs";
 
 test("settings cannot transmit scanned URLs to an unapproved remote host", () => {
@@ -72,13 +72,48 @@ test("automatic URL scans redact query and fragment data and skip token-like pat
   assert.throws(() => sanitizeAutoUrl("chrome://settings"));
 });
 
+test("automatic redaction preserves case, escaping and the original trailing slash", () => {
+  for (const input of ["https://example.com", "https://EXAMPLE.com/aAaA", "https://example.com/%2fPath"])
+    assert.equal(sanitizeAutoUrl(input + "?token=private#top").url, input);
+  assert.equal(sanitizeAutoUrl("https://example.com").redacted, false);
+  assert.equal(sanitizeAutoUrl("https://example.com?").redacted, true);
+  assert.equal(sanitizeAutoUrl("https://wikipedia.org/#top").url, "https://wikipedia.org/");
+  assert.equal(sanitizeAutoUrl("https://fpt.edu.vn/?x=1").url, "https://fpt.edu.vn/");
+});
+
+test("auto URL transport sends only the disclosed URL and preserves the returned score", async () => {
+  const input = "https://EXAMPLE.test/%2fPath?private=fixture#fragment";
+  const sanitized = sanitizeAutoUrl(input);
+  const response = { url: sanitized.url, is_phishing: true, risk_score: .8123456789,
+    result_label: "phishing", details: { provider: "c3_url", threshold: .5 } };
+  const result = await requestScan(DEFAULT_API, sanitized.url, undefined, async (url, options) => {
+    assert.deepEqual(JSON.parse(options.body), { url: "https://EXAMPLE.test/%2fPath" });
+    assert.doesNotMatch(options.body, /private|fixture|fragment/);
+    return { ok: true, json: async () => response };
+  });
+  assert.equal(sanitized.redacted, true);
+  assert.deepEqual(result, response);
+});
+
+test("URL identity lookup never accepts an unavailable or unidentified engine", async () => {
+  for (const info of [{}, {status: "unavailable"}, {status: "ready", provider: "c3_url", inference_fingerprint: "bad"}])
+    assert.equal(await requestUrlIdentity(DEFAULT_API, async () => ({ok: true, json: async () => info})), null);
+  assert.equal(await requestUrlIdentity(DEFAULT_API, async () => {throw new Error("offline");}), null);
+  const identity = "b".repeat(64);
+  assert.equal(await requestUrlIdentity(DEFAULT_API, async (url, options) => {
+    assert.equal(url, DEFAULT_API + "/api/url-engine");
+    assert.equal(options.credentials, "omit");assert.equal(options.cache, "no-store");
+    return {ok: true, json: async () => ({status: "ready", provider: "c3_url", inference_fingerprint: identity})};
+  }), identity);
+});
+
 test("email requests send only the open email fields without cookies or auth", async () => {
   const email = { subject: "Verify account", body: "Please verify your account.", sender: "notify@example.com" };
   const result = {
     scan_id: "scan-123", scan_type: "email", result_label: "suspicious",
     confidence_score: 0.61, risk_level: "medium", model_version: "c3:c3-ft:seed0-v2",
     processing_time_ms: 42, created_at: "2026-10-12T00:00:00Z",
-    analysis: { provider: "c3", zone: 1 }, guest_share_token: "short-lived-share-token",
+    analysis: { provider: "c3", zone: 1, has_header: false }, guest_share_token: "short-lived-share-token",
   };
   const actual = await requestEmailScan(DEFAULT_API, email, undefined, async (url, options) => {
     assert.equal(url, "http://127.0.0.1:18000/api/check-email");
@@ -89,6 +124,7 @@ test("email requests send only the open email fields without cookies or auth", a
     return { ok: true, json: async () => result };
   });
   assert.deepEqual(actual, result);
+  assert.equal(actual.analysis.has_header, false, "A subject is not proof that original headers were provided.");
   assert.throws(() => readEmailResult({ ...result, result_label: "other" }));
   assert.throws(() => readEmailResult({ ...result, analysis: { provider: "mock" } }));
   await assert.rejects(requestEmailScan(DEFAULT_API, email, undefined, async () => ({

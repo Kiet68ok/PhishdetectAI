@@ -57,6 +57,7 @@ export function URLDecision({ analysis }: { analysis: URLAnalysis }) {
       <p className={`evidence-meter-caption ${flagged ? "is-flagged" : "is-below"}`}>{flagged ? <ArrowUpRight size={15} /> : <ArrowDownLeft size={15} />}{flagged ? "Bằng hoặc cao hơn ngưỡng quyết định URL" : "Thấp hơn ngưỡng quyết định URL"}</p>
     </div>
     <div className="evidence-scope-line"><ScanLine size={15} /><span>Chỉ phân tích các dấu hiệu trong địa chỉ. Hệ thống không truy cập trang web.</span></div>
+    <p className="evidence-partial-note"><Info size={14} /><span>Kênh URL được huấn luyện bằng nhãn email. Điểm chưa được hiệu chuẩn thành xác suất phishing của website; ngưỡng URL không phải ngưỡng conformal của email.</span></p>
     <details className="evidence-disclosure">
       <summary>Cách đọc điểm số này <span>{analysis.calibrated ? "Thông tin mô hình" : "Chưa hiệu chuẩn"}</span></summary>
       <p>{urlNoteText(analysis.note)}</p>

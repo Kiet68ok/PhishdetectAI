@@ -3,6 +3,7 @@ import {
   apiPermissionOrigin,
   requestEmailScan,
   requestScan,
+  requestUrlIdentity,
   sanitizeAutoUrl,
   sharedScanUrl,
   webBase,
@@ -30,7 +31,6 @@ const tabJobs = new Map();
 const emailJobs = new Map();
 const tabTimers = new Map();
 const urlResultCache = new Map();
-const emailResultCache = new Map();
 
 const tabStateKey = tabId => `tab:${tabId}`;
 const emailStateKey = tabId => `email:${tabId}`;
@@ -113,7 +113,6 @@ async function clearEmailStates() {
   const stored = await chrome.storage.session.get(null);
   const keys = Object.keys(stored).filter(key => key === "latestEmail" || key.startsWith("email:"));
   if (keys.length) await chrome.storage.session.remove(keys);
-  emailResultCache.clear();
 }
 
 async function incognitoAccessAllowed() {
@@ -277,7 +276,6 @@ async function scanTabUrl(tabId, requestedUrl) {
   }
 
   const urlHash = await digest(sanitized.url);
-  const cacheKey = `${config.apiBase}|${urlHash}`;
   const key = tabStateKey(tabId);
   const bypassKey = `urlBypass:${urlHash}`;
   const bypassState = await chrome.storage.session.get(bypassKey);
@@ -287,16 +285,26 @@ async function scanTabUrl(tabId, requestedUrl) {
   }
   if (bypassState[bypassKey]) await chrome.storage.session.remove(bypassKey);
 
+  const identity = await requestUrlIdentity(config.apiBase);
+  const latestConfig = await settings();
+  const latestTab = await getTab(tabId);
+  if (!latestConfig.autoUrlScan || latestConfig.apiBase !== config.apiBase || latestTab?.url !== rawUrl) {
+    return { status: "unknown", kind: "url", message: "The tab or scanning settings changed. No result was reused." };
+  }
+  const cacheKey = `${config.apiBase}|${urlHash}|${identity ?? "unverified"}`;
   const prior = await chrome.storage.session.get(key);
-  if (prior[key]?.cacheKey === cacheKey && Date.now() - prior[key].updatedAt <= CACHE_TTL &&
+  if (identity && prior[key]?.cacheKey === cacheKey && Date.now() - prior[key].updatedAt <= CACHE_TTL &&
+      prior[key]?.result?.details?.inference_fingerprint === identity &&
       ["safe", "suspicious", "malicious"].includes(prior[key]?.status)) {
-    return { ...prior[key], redacted: sanitized.redacted };
+    const reused = { ...prior[key], redacted: sanitized.redacted };
+    await setTabState(tabId, reused);
+    return reused;
   }
 
   const current = tabJobs.get(tabId);
   if (current?.cacheKey === cacheKey) return current.promise;
   current?.controller.abort();
-  const cached = readFreshCache(urlResultCache, cacheKey);
+  const cached = identity ? readFreshCache(urlResultCache, cacheKey) : null;
   if (cached) {
     const state = {
       ...cached,
@@ -329,7 +337,7 @@ async function scanTabUrl(tabId, requestedUrl) {
         urlHash, cacheKey, requestId,
       };
       const written = await publishUrlState(tabId, { requestId, state: complete });
-      if (written) writeBoundedCache(urlResultCache, cacheKey, complete);
+      if (written && identity && result.details.inference_fingerprint === identity) writeBoundedCache(urlResultCache, cacheKey, complete);
       return complete;
     } catch (error) {
       const failed = {
@@ -411,12 +419,8 @@ async function runEmailScan(message, sender) {
   if (current?.fingerprint === fingerprint && current.routeHash === routeHash) return current.promise;
   current?.controller.abort();
   emailJobs.delete(tabId);
-  const cached = readFreshCache(emailResultCache, fingerprint);
-  if (cached) {
-    const state = { ...cached, routeHash, apiBase: config.apiBase };
-    await storeEmailState(tabId, state);
-    return state;
-  }
+  // The email API has no pre-scan artifact identity to validate cached results.
+  // Share only an in-flight request; every later request must reach the API.
 
   const requestId = crypto.randomUUID();
   const controller = new AbortController();
@@ -432,7 +436,6 @@ async function runEmailScan(message, sender) {
       const complete = { ...stateForResult(resultForUi, "email"), requestId, routeHash, apiBase: config.apiBase };
       if (emailJobs.get(tabId)?.requestId === requestId) {
         await storeEmailState(tabId, complete);
-        writeBoundedCache(emailResultCache, fingerprint, complete);
       }
       return complete;
     } catch (error) {
@@ -626,24 +629,25 @@ chrome.tabs.onRemoved.addListener(tabId => {
   chrome.storage.session.remove([tabStateKey(tabId), emailStateKey(tabId)]);
 });
 
-chrome.webNavigation.onCommitted.addListener(details => {
+function handleNavigation(details) {
   if (details.frameId !== 0) return;
   scheduleUrlScan(details.tabId);
   chrome.tabs.sendMessage(details.tabId, { type: "PAGE_GUARD_ROUTE", url: details.url }).catch(() => undefined);
   if (details.url.startsWith("https://mail.google.com/")) injectGmail(details.tabId);
-});
-chrome.webNavigation.onHistoryStateUpdated.addListener(details => {
-  if (details.frameId !== 0) return;
-  scheduleUrlScan(details.tabId);
-  chrome.tabs.sendMessage(details.tabId, { type: "PAGE_GUARD_ROUTE", url: details.url }).catch(() => undefined);
-  if (details.url.startsWith("https://mail.google.com/")) injectGmail(details.tabId);
-});
-chrome.webNavigation.onReferenceFragmentUpdated.addListener(details => {
-  if (details.frameId !== 0) return;
-  scheduleUrlScan(details.tabId);
-  chrome.tabs.sendMessage(details.tabId, { type: "PAGE_GUARD_ROUTE", url: details.url }).catch(() => undefined);
-  if (details.url.startsWith("https://mail.google.com/")) injectGmail(details.tabId);
-});
+}
+
+// webNavigation là quyền tùy chọn: chưa được cấp thì chrome.webNavigation là undefined,
+// và gọi .onCommitted ở cấp cao nhất sẽ làm cả service worker lỗi ngay khi khởi động.
+let navigationListenersRegistered = false;
+function registerNavigationListeners() {
+  if (navigationListenersRegistered || !chrome.webNavigation) return;
+  navigationListenersRegistered = true;
+  chrome.webNavigation.onCommitted.addListener(handleNavigation);
+  chrome.webNavigation.onHistoryStateUpdated.addListener(handleNavigation);
+  chrome.webNavigation.onReferenceFragmentUpdated.addListener(handleNavigation);
+}
+registerNavigationListeners();
+chrome.permissions.onAdded.addListener(registerNavigationListeners);
 
 chrome.permissions.onRemoved.addListener(async removed => {
   const config = await settings();
