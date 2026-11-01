@@ -40,10 +40,26 @@ export function sanitizeAutoUrl(value) {
   if (hasSecretPath) {
     return { url: null, redacted: false, skipped: true, reason: "This path may contain a private token. Automatic scanning was skipped." };
   }
-  const redacted = Boolean(parsed.search || parsed.hash);
-  parsed.search = "";
-  parsed.hash = "";
-  return { url: parsed.href, redacted, skipped: false, reason: null };
+  // Preserve the original lexical features (case, escapes, trailing slash).
+  // URL.href would rewrite them even when there is no private query to remove.
+  const url = raw.split(/[?#]/, 1)[0];
+  return { url, redacted: url !== raw, skipped: false, reason: null };
+}
+
+export async function requestUrlIdentity(base, fetcher = fetch) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const response = await fetcher(`${apiBase(base)}/api/url-engine`, {
+      method: "GET", credentials: "omit", redirect: "error", cache: "no-store", signal: controller.signal,
+    });
+    if (!response.ok) return null;
+    const info = await response.json();
+    return info?.status === "ready" && info?.provider === "c3_url" &&
+      typeof info.inference_fingerprint === "string" && /^[a-f0-9]{64}$/.test(info.inference_fingerprint)
+      ? info.inference_fingerprint : null;
+  } catch { return null; } // Unknown identity means fresh inference, never a stale safe result.
+  finally { clearTimeout(timer); }
 }
 
 async function responseError(response) {

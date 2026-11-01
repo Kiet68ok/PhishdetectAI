@@ -36,7 +36,7 @@ test("email service state is explicit, recoverable and never fabricates a predic
   connected = true;
   await page.getByRole("button", { name: "Làm mới kết nối mô hình" }).click();
   await expect(page.getByRole("button", { name: "Phân tích email" })).toBeEnabled();
-  await page.getByRole("button", { name: /Email bình thường/ }).click();
+  await page.getByRole("button", { name: /Ví dụ email hóa đơn/ }).click();
   await page.route("**/api/check-email", r => r.fulfill({ status: 503, json: { detail: "C3-Phish rejected the service credentials. Please contact the administrator." } }));
   await page.getByRole("button", { name: "Phân tích email" }).click();
   await expect(page.getByRole("alert")).toContainText("service credentials");
@@ -49,13 +49,18 @@ test("compose, raw email and binary EML submissions display stage scores and sig
   await page.setViewportSize({ width: 1440, height: 1000 });
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   let payload: any;
-  await page.route("**/api/check-email", r => { payload = r.request().postDataJSON(); return r.fulfill({ json: { ...result, model_version: `c3:${payload.model}:fixture`, analysis: { ...analysis, meta: { ...analysis.meta, model: payload.model } } } }); });
+  await page.route("**/api/check-email", r => { payload = r.request().postDataJSON(); return r.fulfill({ json: { ...result, model_version: `c3:${payload.model}:fixture`, analysis: { ...analysis, has_header: Boolean(payload.raw), meta: { ...analysis.meta, model: payload.model } } } }); });
   await page.goto("/email-scan");
   await page.getByRole("button", { name: /Đánh cắp thông tin đăng nhập/ }).click();
+  const subject = await page.getByLabel("Tiêu đề email", { exact: true }).inputValue();
+  const body = await page.getByLabel("Nội dung email", { exact: true }).inputValue();
   await page.getByLabel("Mô hình phân tích").selectOption("c3");
   await page.getByRole("button", { name: "Phân tích email" }).click();
   await expect(page.getByText("ĐỘC HẠI", { exact: true })).toBeVisible();
   expect(payload.model).toBe("c3"); expect(payload.sender).toBe("security@example.com");
+  expect(payload.subject).toBe(subject); expect(payload.body).toBe(body);
+  expect(payload.raw).toBeUndefined();
+  await expect(page.getByText("Chưa cung cấp header email gốc", { exact: true })).toBeVisible();
   await expect(page.locator(".c3-score")).toContainText("0.9700");
   await page.getByRole("tab", { name: "Bằng chứng" }).click();
   await expect(page.getByText("Những yếu tố ảnh hưởng đến kết quả")).toBeVisible();
@@ -65,20 +70,41 @@ test("compose, raw email and binary EML submissions display stage scores and sig
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await page.screenshot({ path: "test-results/c3-email-desktop.png", fullPage: true });
   await page.getByRole("button", { name: "Email gốc", exact: true }).click();
-  await page.getByLabel("Email gốc / RFC 822").fill("From: test@example.com\nSubject: Raw\n\nHello world");
+  const raw = "From: test@example.com\nSubject: Raw\n\nHello world";
+  await page.getByLabel("Email gốc / RFC 822").fill(raw);
   await page.getByRole("button", { name: "Phân tích email" }).click();
-  await expect(page.locator(".result-panel")).toBeVisible(); expect(payload.raw).toContain("Subject: Raw");
+  await expect.poll(() => payload.raw).toBe(raw);
+  await expect(page.getByText("Có header email gốc", { exact: true })).toBeVisible();
+  // The existing API also includes compose fields; RAW takes precedence upstream.
+  expect(payload.body).toBe(body); expect(payload.subject).toBe(subject);
   await page.getByRole("button", { name: "Tải tệp .eml", exact: true }).click();
   let multipart = "";
   await page.route("**/api/check-email-eml", r => { multipart = r.request().postDataBuffer()!.toString("latin1"); return r.fulfill({ json: result }); });
   await page.getByLabel("Tệp email", { exact: true }).setInputFiles({ name: "message.eml", mimeType: "message/rfc822", buffer: Buffer.from("From: test@example.com\r\n\r\nHello") });
   await page.getByRole("button", { name: "Phân tích email" }).click();
   await expect(page.locator(".result-panel")).toBeVisible(); expect(multipart).toContain("message.eml"); expect(multipart).toContain('name="model"');
+  expect(multipart).toContain("From: test@example.com\r\n\r\nHello");
+  await expect(page.getByText("Có header email gốc", { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await page.screenshot({ path: "test-results/c3-email-mobile.png", fullPage: true });
   expect(errors).toEqual([]);
+});
+
+test("invoice example does not promise a safe label and missing headers stay visible", async ({ page }) => {
+  await setup(page);
+  await page.route("**/api/check-email", r => r.fulfill({json: {...result, analysis: {...analysis, has_header: false}}}));
+  await page.goto("/email-scan");
+  await expect(page.getByRole("button", {name: /Email bình thường/})).toHaveCount(0);
+  await page.getByRole("button", {name: /Ví dụ email hóa đơn/}).click();
+  await expect(page.getByLabel("Tiêu đề email", {exact: true})).toHaveValue("Your Google Cloud invoice is ready");
+  await page.getByRole("button", {name: "Phân tích email", exact: true}).click();
+  await expect(page.getByText("ĐỘC HẠI", {exact: true})).toBeVisible();
+  await expect(page.locator(".c3-decision")).toContainText("Thiếu header/MIME gốc");
+  await expect(page.locator(".c3-decision")).toContainText("Ưu tiên tải tệp .eml");
+  await expect(page.getByText("Chưa cung cấp header email gốc", { exact: true })).toBeVisible();
+  await expect(page.locator(".c3-score")).toContainText("0.9700");
 });
 
 test("history preserves early exit and feedback works for a C3 record", async ({ page }) => {

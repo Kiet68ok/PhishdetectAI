@@ -11,7 +11,7 @@ from pydantic import ValidationError
 
 from app.core.config import settings
 from app.schemas.auth import RegisterRequest
-from app.services import cache_service, c3_service
+from app.services import cache_service, c3_service, url_model_service
 from app.services.result_service import stored_score
 from app.services.url_model_service import public_analysis
 from test_c3_integration import prediction
@@ -21,7 +21,7 @@ def url_prediction():
     return {"url": "https://example.com/precision", "is_phishing": False, "risk_score": .4999999994,
         "details": {"provider": "c3_url", "score_kind": "url_channel_score", "scope": "url_channel",
             "calibrated": False, "fetches_url": False, "threshold": .5, "model": "C3 URL channel / XGBoost",
-            "model_revision": "seed0-v2", "note": "URL channel", "features": {"url_length": 29.0},
+            "model_revision": "seed0-v2", "inference_fingerprint": "a" * 64, "note": "URL channel", "features": {"url_length": 29.0},
             "top_factors": [{"feature": "url_length", "shap_value": -.1}], "base_value": .2,
             "explanation_units": "log_odds"}}
 
@@ -62,11 +62,28 @@ class StoredScoreTests(unittest.TestCase):
 
 
 class CacheSnapshotTests(unittest.IsolatedAsyncioTestCase):
-    async def read(self, payload):
+    async def read(self, payload, *, identity=None, error=None):
         client = AsyncMock()
         client.get.return_value = json.dumps(payload)
-        with patch.object(cache_service, "get_redis", return_value=client), patch.object(settings, "URL_PROVIDER", "c3_url"), patch.object(settings, "C3_MODEL_REVISION", "seed0-v2"):
+        current = identity or {"status": "ready", "provider": "c3_url", "model_revision": "seed0-v2", "threshold": .5, "inference_fingerprint": "a" * 64}
+        with patch.object(cache_service, "get_redis", return_value=client), patch.object(settings, "URL_PROVIDER", "c3_url"), patch.object(settings, "C3_MODEL_REVISION", "seed0-v2"), patch.object(url_model_service, "request_c3", AsyncMock(return_value=current, side_effect=error)):
             return await cache_service.get_cached_url_result(url_prediction()["url"])
+
+    async def test_threshold_artifact_revision_changes_and_failed_identity_bypass_cache(self):
+        current = {"status": "ready", "provider": "c3_url", "model_revision": "seed0-v2", "threshold": .5, "inference_fingerprint": "a" * 64}
+        for change in [{"threshold": .6}, {"inference_fingerprint": "b" * 64},
+                       {"model_revision": "new"}, {"inference_fingerprint": None}]:
+            self.assertIsNone(await self.read(cache_payload(), identity={**current, **change}))
+        self.assertIsNone(await self.read(cache_payload(), error=HTTPException(503, "offline")))
+
+    async def test_legacy_unidentified_predictions_are_never_cached(self):
+        payload = cache_payload()
+        payload["explanation"]["analysis"].pop("inference_fingerprint")
+        self.assertIsNone(await self.read(payload))
+        client = AsyncMock()
+        with patch.object(cache_service, "get_redis", return_value=client):
+            await cache_service.set_cached_url_result(url_prediction()["url"], payload)
+        client.set.assert_not_awaited()
 
     async def test_summary_is_rebuilt_from_validated_decision(self):
         payload = cache_payload()

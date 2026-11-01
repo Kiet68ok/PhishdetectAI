@@ -263,6 +263,9 @@ function display(result, kind = "url") {
       ? "Đây là tín hiệu chỉ dựa trên địa chỉ URL từ kênh XGBoost của C3. Hệ thống không mở trang đích; điểm số không phải xác suất phishing đã hiệu chuẩn."
       : supplied
     : "Điểm số là đầu ra của mô hình, không nhất thiết là xác suất đã hiệu chuẩn.");
+  if (value.email && value.details.has_header === false) {
+    el("caveat").textContent += " Thiếu header/MIME gốc; kết quả có thể khác email đầy đủ. Ưu tiên tải tệp .eml trên website.";
+  }
   el("details").textContent = JSON.stringify(value.details, null, 2);
   el("view-details").hidden = typeof value.token !== "string";
   el("view-details").dataset.token = value.token ?? "";
@@ -294,7 +297,7 @@ function showAutoState(urlState, emailState, activeUrl) {
   el("active-target").textContent = state.kind === "email"
     ? "Email đang mở trong Gmail"
     : state.url ?? activeUrl ?? "Trang hiện tại";
-  el("auto-message").textContent = `${stateMessage(state)}${state.redacted ? " Query và fragment đã được loại bỏ trước khi gửi." : ""}`;
+  el("auto-message").textContent = `${stateMessage(state)}${state.redacted ? " Query và fragment đã được loại bỏ để bảo vệ dữ liệu riêng tư. Điểm và nhãn áp dụng cho URL hiển thị ở trên, có thể khác URL đầy đủ." : ""}`;
   el("auto-error").hidden = state.status !== "error";
   el("auto-error").textContent = state.status === "error" ? state.message ?? stateMessage(state) : "";
   if (state.result) display(state.result, state.kind);
@@ -478,7 +481,7 @@ el("auto-email").addEventListener("change", async event => {
 el("confirm-email").addEventListener("click", async () => {
   const button = el("confirm-email");
   button.disabled = true;
-  el("auto-status").textContent = "Đang yêu cầu quyền Gmail và kết nối tới API cục bộ…";
+  el("auto-status").textContent = "Đang chờ bạn cấp quyền Gmail và quyền kết nối API cục bộ. Hãy bấm “Cho phép” trong hộp thoại của trình duyệt (hiện ở phía trên cửa sổ). Chưa có kết nối nào được thực hiện.";
   try {
     const apiOrigin = apiPermissionOrigin(el("api").value);
     const requiredPermission = {

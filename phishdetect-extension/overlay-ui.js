@@ -97,7 +97,7 @@
 
   const CHANNEL_LABELS = {
     URL: "Tín hiệu URL",
-    Header: "Người gửi và tiêu đề",
+    Header: "Header email gốc",
     Text: "Văn bản email",
     BodyStructure: "Cấu trúc nội dung",
   };
@@ -458,7 +458,7 @@
       appendFact(facts, "Điểm tầng 1", formatNumber(details.p_stage1));
       appendFact(facts, "Điểm tầng 2", details.p_stage2 === null ? "Đã bỏ qua" : formatNumber(details.p_stage2));
       appendFact(facts, "Số liên kết được phát hiện", details.n_urls);
-      appendFact(facts, "Có thông tin tiêu đề", typeof details.has_header === "boolean" ? details.has_header ? "Có" : "Không" : undefined);
+      appendFact(facts, "Header email gốc", typeof details.has_header === "boolean" ? details.has_header ? "Có" : "Chưa được cung cấp" : undefined);
       appendFact(facts, "Có URL trong email", typeof details.has_url === "boolean" ? details.has_url ? "Có" : "Không" : undefined);
       appendFact(facts, "Cờ chính · α = 1%", typeof details.flag_alpha_1pct === "boolean" ? details.flag_alpha_1pct ? "Đã gắn cờ" : "Không gắn cờ" : undefined);
       appendFact(facts, "Cờ nghiêm ngặt · α = 0,1%", typeof details["flag_alpha_0.1pct"] === "boolean" ? details["flag_alpha_0.1pct"] ? "Đã gắn cờ" : "Không gắn cờ" : undefined);
@@ -475,7 +475,7 @@
           stage.className = "stage";
           appendText(stage, "span", "TẦNG 1 · PHÂN TÍCH NHANH");
           appendText(stage, "strong", formatNumber(details.p_stage1));
-          appendText(stage, "small", "Tín hiệu văn bản, URL và tiêu đề");
+          appendText(stage, "small", "Tín hiệu văn bản, URL và header email");
           stages.append(stage);
         }
         if (Number.isFinite(details.p_stage2) || details.p_stage2 === null) {
@@ -514,7 +514,8 @@
       }
     }
 
-    if (email) appendText(body, "p", "Phân tích email chỉ dùng tiêu đề, người gửi và phần nội dung đọc được trong Gmail; không bao gồm MIME gốc hoặc tệp đính kèm.", "foot");
+    if (!email && state?.redacted) appendText(body, "p", "Đã bỏ query và fragment để bảo vệ dữ liệu riêng tư. Điểm và nhãn áp dụng cho URL đã xử lý ở trên, có thể khác URL đầy đủ.", "foot");
+    if (email) appendText(body, "p", "Phân tích dùng chủ đề, người gửi, văn bản và đích liên kết đọc được trong Gmail. Thiếu header/MIME gốc; kết quả có thể khác email đầy đủ. Ưu tiên tải tệp .eml trên website.", "foot");
     const nextStep = document.createElement("section");
     nextStep.className = "context";
     appendText(nextStep, "h3", label === "safe" ? "Bạn nên làm gì?" : "Tạm dừng và xác minh");

@@ -73,7 +73,7 @@ test("guest scan, explicit presets, invalid input, cached explanation and comple
   await page.goto("/email-scan");
   const engine = await (await page.request.get("/api/email-engine")).json();
   if (engine.status === "ready") {
-    await page.getByRole("button", { name: /Email bình thường/ }).click();
+    await page.getByRole("button", { name: /Ví dụ email hóa đơn/ }).click();
     await page.getByRole("button", { name: "Phân tích email", exact: true }).click();
     await expect(page.locator(".result-panel")).toBeVisible();
   } else {
