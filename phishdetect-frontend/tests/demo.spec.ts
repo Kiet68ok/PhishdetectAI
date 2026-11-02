@@ -81,7 +81,7 @@ test("guest scan, explicit presets, invalid input, cached explanation and comple
     await expect(page.getByRole("button", { name: "Phân tích email", exact: true })).toBeDisabled();
   }
   await page.goto("/extension");
-  await expect(page.getByRole("heading", { name: "Tải tiện ích từ thư mục dự án" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Cài đặt trong 7 bước" })).toBeVisible();
   await page.goto("/profile");
   await page.locator('input[type="password"]').nth(0).fill("DemoPass123!");
   await page.locator('input[type="password"]').nth(1).fill("UpdatedPass123!");

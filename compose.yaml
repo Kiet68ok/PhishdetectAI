@@ -2,13 +2,13 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-phishdetect}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
-      POSTGRES_DB: ${POSTGRES_DB:-phishdetect}
+      POSTGRES_USER: phishdetect
+      POSTGRES_PASSWORD: phishdetect
+      POSTGRES_DB: phishdetect
     volumes:
       - phishdetect_demo_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-phishdetect} -d ${POSTGRES_DB:-phishdetect}"]
+      test: ["CMD-SHELL", "pg_isready -U phishdetect -d phishdetect"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -19,7 +19,7 @@ services:
       - /usr/bin/pgweb
       - --bind=0.0.0.0
       - --listen=8082
-      - --url=postgres://${POSTGRES_USER:-phishdetect}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-phishdetect}?sslmode=disable
+      - --url=postgres://phishdetect:phishdetect@postgres:5432/phishdetect?sslmode=disable
     depends_on:
       postgres:
         condition: service_healthy
@@ -55,9 +55,9 @@ services:
       context: .
     image: phishdetect:local
     environment:
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-phishdetect}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-phishdetect}
+      DATABASE_URL: postgresql://phishdetect:phishdetect@postgres:5432/phishdetect
       REDIS_URL: redis://redis:6379/0
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-secret-change-me}
       ENV: demo
       EMAIL_PROVIDER: c3
       URL_PROVIDER: c3_url

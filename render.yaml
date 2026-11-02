@@ -1,0 +1,45 @@
+# Render Blueprint: Render đọc file này để tự tạo đủ service (New → Blueprint → chọn repo).
+# Database PostgreSQL dùng Neon (bên ngoài) vì Postgres free của Render hết hạn sau 30 ngày.
+services:
+  # Web + API chạy chung 1 container (xem Dockerfile)
+  - type: web
+    name: phishdetect
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL        # dán link kết nối từ Neon (Render sẽ hỏi khi tạo)
+        sync: false
+      - key: ADMIN_EMAIL         # email tài khoản admin cho bản online
+        sync: false
+      - key: ADMIN_PASSWORD      # mật khẩu admin: 8+ ký tự, có chữ hoa, số, ký tự đặc biệt
+        sync: false
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: phishdetect-redis
+          property: connectionString
+      - key: JWT_SECRET_KEY      # Render tự sinh chuỗi ngẫu nhiên
+        generateValue: true
+      - key: ENV
+        value: demo
+      - key: EMAIL_PROVIDER
+        value: c3
+      - key: URL_PROVIDER
+        value: c3_url
+      # Configure C3_BASE_URL and C3_API_KEY in the service dashboard when ready.
+      # C3 runs separately with the teacher's complete artifacts; not in this container.
+      - key: TRUST_PROXY_HEADERS # Render đứng trước app như 1 reverse proxy, có ghi X-Forwarded-For
+        value: "true"
+      - key: PHISHTANK_ENABLED   # feed quá nặng cho gói free 512 MB RAM
+        value: "false"
+
+  # Redis (Render gọi là Key Value) — cache kết quả URL + rate limit
+  - type: keyvalue
+    name: phishdetect-redis
+    plan: free
+    region: singapore
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: []              # chỉ cho các service nội bộ trên Render kết nối

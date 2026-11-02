@@ -47,4 +47,8 @@ npm run test:e2e
 
 Playwright dùng Microsoft Edge đã cài trên Windows. Vite/backend/C3 cần chạy cho luồng tài khoản và model thật trong `demo.spec.ts`. Những bài còn lại dùng fixture để kiểm tra giao diện, lỗi, mobile và PDF; không phải phép đo accuracy. Luồng browser thật tạo tài khoản `demo.<timestamp>@example.com` trong DB local.
 
-Trang admin được tải riêng khi truy cập để giảm JavaScript của trang chính. Xem [báo cáo mới nhất](../PROJECT_REVIEW_2026-10-10.md) và [tích hợp C3](../C3_INTEGRATION.md).
+Trang admin được tải riêng khi truy cập để giảm JavaScript của trang chính. Xem [checklist phát hành](../docs/RELEASE_CHECKLIST.md) và [hướng dẫn server](../docs/DEPLOYMENT.md).
+
+## Build cho server sau này
+
+Dockerfile gốc chạy `npm ci` và `npm run build`, rồi backend phục vụ `frontend_dist`. `VITE_API_BASE_URL` được thay lúc build; cấu hình cùng origin hiện tại dùng chuỗi trống, không đưa C3 key/JWT secret vào biến `VITE_*`. Khi chỉ kiểm tra build, có thể chạy `npm run build -- --outDir test-results/release/dist` để không thay `dist` đang dùng. Chưa deploy production từ cấu hình mới.

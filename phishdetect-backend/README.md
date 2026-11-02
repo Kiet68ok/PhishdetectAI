@@ -89,4 +89,8 @@ python tests/audit_threat_feeds.py
 
 `audit_threat_feeds.py`: PostgreSQL thật với dữ liệu feed tổng hợp; kiểm tra nhập lỗi giữa transaction, giữ snapshot trước, case/slash, version và expiry. Chỉ schema additive được giữ; toàn bộ dữ liệu fixture rollback. Script không tải feed thực tế và không truy cập các website độc hại.
 
-Không dùng `docker compose down -v` nếu muốn giữ dữ liệu. Repo này chỉ chứa backend/C3/Docker; Dockerfile gốc cần frontend source để build image đầy đủ.
+Xem [chuẩn bị server, artifacts và rollback](../docs/DEPLOYMENT.md) và [checklist phát hành](../docs/RELEASE_CHECKLIST.md). Không dùng `docker compose down -v` nếu muốn giữ dữ liệu.
+
+## Phạm vi production hiện tại
+
+Schema được bootstrap/nâng cấp additive trong `app/core/database.py`; chưa có migration history Alembic dù dependency đã được khai báo. Gửi email xác thực trong `app/core/email.py` vẫn là stub. Với `ENV=production`, đăng ký không trả token kích hoạt demo; cần hoàn thiện delivery trước khi public. Cấu hình server riêng nằm tại `../compose.production.yaml`, không dùng Compose dev này trên Internet.

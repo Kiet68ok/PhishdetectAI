@@ -26,6 +26,7 @@ try {
   await page.goto(`chrome-extension://${installed.id}/popup.html`);
   await expect(page.locator('#api')).toHaveValue('http://127.0.0.1:18000');
   const url = `https://example.com/extension-audit-${Date.now()}`;
+  await page.locator('.manual-scan summary').click();
   await page.locator('#url').fill(url);
   const responsePromise = page.waitForResponse(r => r.url().endsWith('/api/v1/scan'));
   await page.locator('#scan').click();
@@ -70,6 +71,7 @@ try {
   await page.locator('#settings-form button').click();
   await page.reload();
   await expect(page.locator('#api')).toHaveValue('http://127.0.0.1:1');
+  await page.locator('.manual-scan summary').click();
   await page.locator('#url').fill(url);
   await page.locator('#scan').click();
   await expect(page.locator('#error')).toContainText('Không thể kết nối PhishDetect API');

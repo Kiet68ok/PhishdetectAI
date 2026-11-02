@@ -1,7 +1,7 @@
 // DOM smoke test with Chrome APIs stubbed; this does not simulate permission prompts.
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { readFile, mkdir } from "node:fs/promises";
+import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "../../phishdetect-frontend/node_modules/@playwright/test/index.mjs";
 
@@ -16,8 +16,8 @@ const server = createServer(async (request, response) => {
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 let browser;
 try {
-  browser = await chromium.launch({ channel: "msedge", headless: true });
-  const page = await browser.newPage({ viewport: { width: 390, height: 1000 } });
+  browser = await chromium.launch({ channel: process.env.POPUP_BROWSER_CHANNEL || "msedge", headless: true });
+  const page = await browser.newPage({ viewport: { width: 350, height: 380 } });
   const errors = []; page.on("pageerror", error => errors.push(error.message));
   await page.addInitScript(() => {
     window.extensionSettings = JSON.parse(localStorage.getItem("extension-settings") || "{}");
@@ -40,7 +40,7 @@ try {
         create: async options => { window.openedTab = options.url; },
       },
       permissions: {
-        request: async value => { window.permissionRequests.push(value); return true; },
+        request: async value => { window.permissionRequests.push(value); return !window.denyPermission; },
         contains: async () => false,
         remove: async value => { window.permissionRemovals.push(value); return true; },
       },
@@ -84,14 +84,42 @@ try {
     });
   });
   await page.goto(`http://127.0.0.1:${server.address().port}/popup.html`);
-  await page.locator("#url").waitFor();
+  await page.locator("#url").waitFor({ state: "attached" });
+  await page.waitForFunction(() => document.getElementById("api").value === "http://127.0.0.1:18000");
+  const output = new URL("test-results/popup-redesign-2026-11-02/", root);
+  await mkdir(output, { recursive: true });
+  const layout = await page.evaluate(() => ({
+    width: document.body.getBoundingClientRect().width,
+    height: document.body.getBoundingClientRect().height,
+    horizontalOverflow: document.documentElement.scrollWidth > innerWidth,
+    verticalOverflow: document.documentElement.scrollHeight > innerHeight,
+    externalAssets: [...document.querySelectorAll('link[href], script[src]')]
+      .some(node => new URL(node.href || node.src).origin !== location.origin),
+  }));
+  assert.equal(layout.width, 350);
+  assert.ok(layout.height >= 300 && layout.height <= 380, `Idle popup height: ${layout.height}`);
+  assert.equal(layout.horizontalOverflow, false);
+  assert.equal(layout.verticalOverflow, false);
+  assert.equal(layout.externalAssets, false);
+  assert.equal(await page.getByRole("switch", { name: "Tự động quét URL", exact: true }).count(), 1);
+  assert.equal(await page.getByRole("switch", { name: "Tự động quét email", exact: true }).count(), 1);
+  await page.screenshot({ path: fileURLToPath(new URL("idle.png", output)), fullPage: true });
+  await writeFile(new URL("layout.json", output), JSON.stringify(layout, null, 2));
   assert.equal(await page.locator("#auto-url").isChecked(), false);
   assert.equal(await page.locator("#auto-email").isChecked(), false);
-  await page.locator("#auto-url").check();
+  await page.keyboard.press("Tab");
+  assert.equal(await page.locator("#auto-url").evaluate(node => node === document.activeElement), true);
+  assert.equal(await page.locator("#auto-url").evaluate(node => getComputedStyle(node).outlineStyle), "solid");
+  await page.keyboard.press("Space");
+  await page.waitForFunction(() => window.extensionSettings.autoUrlScan === true);
   assert.equal(await page.locator("#auto-url").isChecked(), true);
-  await page.locator("#auto-email").click();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), true, "URL enabled status fits the popup");
+  await page.keyboard.press("Tab");
+  assert.equal(await page.locator("#auto-email").evaluate(node => node === document.activeElement), true);
+  await page.keyboard.press("Space");
   assert.equal(await page.locator("#email-consent").isVisible(), true);
   assert.equal(await page.locator("#auto-email").isChecked(), false);
+  await page.screenshot({ path: fileURLToPath(new URL("consent.png", output)), fullPage: true });
   await page.locator("#confirm-email").click();
   assert.equal(await page.locator("#auto-email").isChecked(), true);
   assert.equal(await page.evaluate(() => window.permissionRequests.length), 2);
@@ -99,11 +127,14 @@ try {
     permissions: ["scripting"],
     origins: ["https://mail.google.com/*", "http://127.0.0.1/*"],
   });
+  await page.screenshot({ path: fileURLToPath(new URL("enabled.png", output)), fullPage: true });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), true, "Gmail enabled status fits the popup");
   await page.locator("#auto-email").uncheck();
   await page.locator("#auto-url").uncheck();
   assert.equal(await page.evaluate(() => window.permissionRemovals.length), 0, "The worker handles permission removal after a toggle is disabled");
   assert.equal(await page.locator("#url").inputValue(), "https://example.com/verify");
   assert.equal(calls, 0, "Opening the popup must not submit a scan");
+  await page.locator(".manual-scan summary").click();
   await page.locator("#scan").click();
   await page.locator("#result:not([hidden])").waitFor();
   assert.equal(await page.locator("#verdict").innerText(), "Phát hiện dấu hiệu lừa đảo");
@@ -171,8 +202,45 @@ try {
   await page.getByText(/Chrome không cho phép PhishDetect truy cập tab Gmail/).waitFor();
   assert.equal(await page.locator("#auto-email").isChecked(), false,
     "A failed Gmail injection must roll back the enabled setting.");
+  // Reload uses persisted mock storage, as opening a new popup document would.
+  await page.evaluate(() => { window.failGmailEnable = false; });
+  await page.locator("#auto-url").check();
+  await page.locator("#auto-email").click();
+  await page.locator("#confirm-email").click();
+  await page.waitForFunction(() => window.extensionSettings.autoEmailScan === true);
+  await page.reload();
+  await page.waitForFunction(() => document.getElementById("auto-url").checked && document.getElementById("auto-email").checked);
+  await page.screenshot({ path: fileURLToPath(new URL("reopened.png", output)), fullPage: true });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), true);
+  await page.locator("#auto-email").uncheck();
+  await page.locator("#auto-url").uncheck();
+  await page.reload();
+  await page.waitForFunction(() => document.getElementById("api").value !== "");
+  assert.equal(await page.locator("#auto-url").isChecked(), false);
+  assert.equal(await page.locator("#auto-email").isChecked(), false);
+  await page.evaluate(() => { window.denyPermission = true; });
+  await page.locator("#auto-url").click();
+  await page.getByText(/Chrome chưa cấp quyền truy cập website/).waitFor();
+  assert.equal(await page.locator("#auto-url").isChecked(), false);
+  await page.locator("#auto-email").click();
+  await page.locator("#cancel-email").click();
+  assert.equal(await page.locator("#email-consent").isVisible(), false);
+  assert.equal(await page.locator("#auto-email").isChecked(), false);
+  await page.locator("#auto-email").click();
+  await page.locator("#confirm-email").click();
+  await page.getByText(/Chrome chưa cấp đủ quyền Gmail/).waitFor();
+  assert.equal(await page.locator("#auto-email").isChecked(), false);
+  await page.locator("#cancel-email").click();
+  await page.evaluate(() => { window.denyPermission = false; });
+  await page.locator(".settings summary").click();
+  await page.route("http://127.0.0.1:18000/health", route => route.abort("connectionrefused"));
+  await page.locator("#check-api").click();
+  await page.waitForFunction(() => document.getElementById("connection-status").dataset.state === "error");
+  assert.match(await page.locator("#connection-status").innerText(), /Không thể kết nối/);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  assert.equal(calls, 1, "Toggle, permission and settings tests must not submit extra scans");
   assert.deepEqual(errors, []);
-  console.log("Popup DOM smoke passed: manual scan, response rendering, API health check, Gmail permission and injection errors. Chrome permissions are stubbed.");
+  console.log(`Popup DOM smoke passed (${layout.width} x ${layout.height}): compact layout, keyboard switches, persisted settings, permission denial/consent/cancel, manual scan, result rendering, API connection failure and Gmail injection errors. Chrome permissions and API are stubbed.`);
 } finally {
   if (browser) await browser.close();
   await new Promise(resolve => server.close(resolve));
