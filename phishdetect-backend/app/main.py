@@ -42,7 +42,7 @@ async def _ensure_admin_account() -> None:
     if not (settings.ADMIN_EMAIL and settings.ADMIN_PASSWORD):
         return
     if not validate_password_strength(settings.ADMIN_PASSWORD):
-        logger.error("ADMIN_PASSWORD is too weak (8+ chars, uppercase, number, special char); admin not created.")
+        logger.error(settings.ADMIN_PASSWORD +" is too weak (8+ chars, uppercase, number, special char); admin not created.")
         return
     async with AsyncSessionLocal() as db:
         existing = await db.execute(select(User).where(func.lower(User.email) == settings.ADMIN_EMAIL.strip().lower()))
