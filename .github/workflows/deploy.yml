@@ -35,6 +35,6 @@ jobs:
             echo "ADMIN_PASSWORD=${{ secrets.ADMIN_PASSWORD }}" >> .env
             echo "C3_API_KEY=${{ secrets.C3_API_KEY }}" >> .env
 
-            # Khởi động lại hệ thống Docker Compose
-            docker compose down
-            docker compose up -d --build
+            # Khởi động lại hệ thống Docker Compose bằng lệnh docker-compose (có dấu gạch ngang)
+            docker-compose down
+            docker-compose up -d --build
