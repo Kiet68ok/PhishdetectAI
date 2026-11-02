@@ -50,6 +50,12 @@ services:
     volumes:
       - ./c3-service/vendor:/opt/c3/vendor:ro
     mem_limit: 4g
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
     restart: unless-stopped
 
   app:
