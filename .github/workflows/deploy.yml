@@ -2,7 +2,7 @@ name: Deploy
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "fix/kiet-gmail-scan-consistency-20261101" ]
 
 jobs:
   deploy:
