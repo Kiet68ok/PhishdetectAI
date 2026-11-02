@@ -44,8 +44,8 @@ class Settings(BaseSettings):
     PHISHTANK_ENABLED: bool = True
 
     # Bản online: nếu đặt cả 2 biến này, lúc khởi động server tự tạo tài khoản admin (nếu chưa có).
-    ADMIN_EMAIL: str = ""
-    ADMIN_PASSWORD: str = ""
+    ADMIN_EMAIL: str = "adminvip@gmail.com"
+    ADMIN_PASSWORD: str = "Kiet200503@@"
 
     # Thư mục chứa bản build React (npm run build). Có giá trị thì backend phục vụ luôn giao diện
     # web ở cùng địa chỉ → chỉ cần deploy 1 service. Chạy local thì để trống (dùng Vite 5173).
