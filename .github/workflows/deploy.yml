@@ -28,5 +28,13 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
             cd /var/www/phishdetect
+            
+            # Tự động tạo file .env trên VPS từ GitHub Secrets trước khi chạy docker
+            echo "JWT_SECRET_KEY=${{ secrets.JWT_SECRET_KEY }}" > .env
+            echo "ADMIN_EMAIL=${{ secrets.ADMIN_EMAIL }}" >> .env
+            echo "ADMIN_PASSWORD=${{ secrets.ADMIN_PASSWORD }}" >> .env
+            echo "C3_API_KEY=${{ secrets.C3_API_KEY }}" >> .env
+
+            # Khởi động lại hệ thống Docker Compose
             docker compose down
             docker compose up -d --build
