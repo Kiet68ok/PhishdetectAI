@@ -40,14 +40,13 @@ services:
       context: ./c3-service
     image: phishdetect-c3:local
     environment:
-      C3_THREADS: "4"
-      OMP_NUM_THREADS: "4"
+      C3_THREADS: "1"
+      OMP_NUM_THREADS: "1"
       C3_MODEL_REVISION: seed0-v2
       C3_API_KEY: ${C3_API_KEY:-}
     volumes:
       - ./c3-service/vendor:/opt/c3/vendor:ro
     mem_limit: 4g
-    cpus: 4
     restart: unless-stopped
 
   app:
