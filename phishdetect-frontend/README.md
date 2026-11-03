@@ -27,7 +27,7 @@ Mở **http://localhost:5173**. Để `VITE_API_BASE_URL=` trống để Vite pr
 
 ## Luồng demo
 
-1. Đăng ký → Activate demo account → đăng nhập.
+1. Đăng ký → nhan email qua SMTP/Mailpit → mở liên kết → xác minh → đăng nhập. Xem [hướng dẫn auth local riêng](../AUTH_EMAIL_LOCAL.md); không sử dụng stack 18000 để thử source mới.
 2. Quét URL hoặc email; tab **Overview** hiển thị verdict, điểm, phương pháp, phiên bản và ngưỡng/hai tầng C3.
 3. Tab **Evidence** hiển thị URL TreeSHAP ngay cả cho guest ở kết quả vừa quét; lịch sử và endpoint giải thích bản ghi đã lưu vẫn cần quyền owner/admin. Email evidence chỉ dành cho người đã đăng nhập. Tab **Submitted content** giữ nội dung đã quét.
 4. Gửi feedback kèm comment; theo dõi trạng thái trong My Feedback.
