@@ -1,9 +1,7 @@
 import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
-from uuid import UUID
-
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
@@ -11,11 +9,8 @@ from sqlalchemy.exc import IntegrityError
 from app.api.deps import get_client_ip, get_current_user
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.email import send_verification_email
 from app.core.security import (
     create_access_token,
-    create_email_verification_token,
-    decode_token,
     hash_password,
     verify_password,
 )
@@ -30,8 +25,13 @@ from app.schemas.auth import (
     TokenResponse,
     UserOut,
     RegistrationOut,
+    EmailRequest,
+    VerifyEmailRequest,
+    VerificationMessage,
 )
 from app.services.audit_service import write_audit_log
+from app.services.auth_rate_limit import enforce_auth_limit, enforce_auth_email_limit
+from app.services.email_verification import consume_verification, deliver_resend, issue_verification
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -54,6 +54,7 @@ async def _get_user_by_email(db: AsyncSession, email: str) -> User | None:
 
 @router.post("/register", response_model=RegistrationOut, status_code=status.HTTP_201_CREATED)
 async def register(payload: RegisterRequest, request: Request, db: AsyncSession = Depends(get_db)):
+    await enforce_auth_limit(request, "register", payload.email, reserve_email=False)
     existing_email = await _get_user_by_email(db, payload.email)
     if existing_email:
         raise HTTPException(status.HTTP_409_CONFLICT, "Email is already registered")
@@ -75,7 +76,8 @@ async def register(payload: RegisterRequest, request: Request, db: AsyncSession 
         await db.rollback()
         raise HTTPException(409, "Email or username is already registered") from None
 
-    token = create_email_verification_token(user.id)
+    await enforce_auth_email_limit(payload.email)
+    sent = await issue_verification(db, user)
 
     await write_audit_log(
         db,
@@ -87,41 +89,26 @@ async def register(payload: RegisterRequest, request: Request, db: AsyncSession 
     )
     await db.commit()
     await db.refresh(user)
-    send_verification_email(user.email, token)
-    response = RegistrationOut.model_validate(user)
-    # Chưa gửi email thật → bản local/demo trả luôn mã kích hoạt để người dùng tự bấm kích hoạt.
-    if settings.show_demo_activation:
-        response.demo_verification_token = token
-    return response
+    return RegistrationOut(**UserOut.model_validate(user).model_dump(),
+        delivery_status="sent" if sent else "failed",
+        resend_after_seconds=settings.VERIFICATION_COOLDOWN_SECONDS)
 
 
-@router.get("/verify-email", response_model=UserOut)
-async def verify_email(token: str, db: AsyncSession = Depends(get_db)):
-    payload = decode_token(token)
-    if not payload or payload.get("purpose") != "verify_email":
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid or expired verification token")
+@router.post("/verify-email", response_model=VerificationMessage)
+async def verify_email(payload: VerifyEmailRequest, request: Request, db: AsyncSession = Depends(get_db)):
+    await enforce_auth_limit(request, "verify")
+    await consume_verification(db, payload.token)
+    return VerificationMessage(message="Xác minh email thành công. Bạn có thể đăng nhập.")
 
-    try:
-        user_id = UUID(payload["sub"])
-    except (KeyError, ValueError, TypeError, AttributeError):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid or expired verification token") from None
 
-    # Serialize repeated clicks so the original verification timestamp survives.
-    user = await db.get(User, user_id, with_for_update=True)
-    if not user:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
-
-    if user.status not in (UserStatus.pending, UserStatus.active):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Account is not available for verification")
-
-    if user.status == UserStatus.active and user.email_verified_at is not None:
-        return user
-
-    user.status = UserStatus.active
-    user.email_verified_at = datetime.now(timezone.utc)
-    await db.commit()
-    await db.refresh(user)
-    return user
+@router.post("/resend-verification", response_model=VerificationMessage, status_code=202)
+async def resend_verification(payload: EmailRequest, request: Request, background_tasks: BackgroundTasks):
+    await enforce_auth_limit(request, "resend", payload.email)
+    background_tasks.add_task(deliver_resend, payload.email)
+    return VerificationMessage(
+        message="Yêu cầu đã được tiếp nhận. Nếu tài khoản đang chờ xác minh và dịch vụ gửi thư khả dụng, bạn sẽ nhận được email. Hãy kiểm tra cả thư mục Spam.",
+        resend_after_seconds=settings.VERIFICATION_COOLDOWN_SECONDS,
+    )
 
 
 @router.post("/login", response_model=TokenResponse)

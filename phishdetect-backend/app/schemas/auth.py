@@ -1,5 +1,6 @@
 from datetime import datetime
 from uuid import UUID
+from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
@@ -7,8 +8,16 @@ from app.core.security import validate_password_strength
 from app.models.enums import UserRole, UserStatus
 
 
-class RegisterRequest(BaseModel):
+class EmailRequest(BaseModel):
     email: EmailStr
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        return value.strip().lower()
+
+
+class RegisterRequest(EmailRequest):
     # Cột users.username là String(50) → giới hạn 50 ở đây luôn, nếu không DB báo lỗi 500.
     username: str = Field(min_length=1, max_length=50)
     password: str
@@ -45,8 +54,7 @@ class RegisterRequest(BaseModel):
         return v
 
 
-class LoginRequest(BaseModel):
-    email: EmailStr
+class LoginRequest(EmailRequest):
     password: str
 
 
@@ -102,11 +110,24 @@ class UserOut(BaseModel):
     username: str
     role: UserRole
     status: UserStatus
+    # This is derived from the server-side hash and deliberately never exposes it.
+    # The profile UI needs it to distinguish a Google-only account from an
+    # account that can perform password re-authentication.
+    has_password: bool
     created_at: datetime
 
     model_config = {"from_attributes": True}
 
 
 class RegistrationOut(UserOut):
-    # Local demo only; never expose verification tokens in production.
-    demo_verification_token: str | None = None
+    delivery_status: Literal["sent", "failed"]
+    resend_after_seconds: int
+
+
+class VerifyEmailRequest(BaseModel):
+    token: str = Field(min_length=43, max_length=43, pattern=r"^[A-Za-z0-9_-]{43}$")
+
+
+class VerificationMessage(BaseModel):
+    message: str
+    resend_after_seconds: int = 0

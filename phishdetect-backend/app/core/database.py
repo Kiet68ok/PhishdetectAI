@@ -39,12 +39,12 @@ async def init_db() -> None:
     )
 
     async with engine.begin() as conn:
-        # Google identity schema is managed only by Alembic, never implicitly
-        # created during application startup.
+        # Credential/identity tables are managed only by Alembic, never
+        # implicitly created during application startup.
         def create_legacy_tables(sync):
             legacy = MetaData()
             for table in Base.metadata.sorted_tables:
-                if table.name != "auth_identities":
+                if table.name not in {"auth_identities", "email_verification_tokens"}:
                     table.to_metadata(legacy)
             legacy.create_all(sync)
         await conn.run_sync(create_legacy_tables)

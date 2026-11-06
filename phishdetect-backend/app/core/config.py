@@ -26,6 +26,20 @@ class Settings(BaseSettings):
     GOOGLE_REDIRECT_URI: str = ""
     GOOGLE_OAUTH_TTL_SECONDS: int = Field(default=600, ge=60, le=900)
     GOOGLE_OAUTH_REQUESTS_PER_MINUTE: int = Field(default=20, ge=1, le=100)
+    # Email ownership verification. No simulated sender or activation bypass.
+    VERIFICATION_WEB_ORIGIN: str = ""
+    VERIFICATION_TOKEN_TTL_SECONDS: int = Field(default=86400, ge=60, le=172800)
+    VERIFICATION_COOLDOWN_SECONDS: int = Field(default=60, ge=1, le=3600)
+    RESET_PASSWORD_TOKEN_TTL_SECONDS: int = Field(default=900, ge=60, le=3600)
+    AUTH_REQUESTS_PER_MINUTE: int = Field(default=20, ge=1, le=1000)
+    AUTH_EMAILS_PER_HOUR: int = Field(default=5, ge=1, le=100)
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = Field(default=587, ge=1, le=65535)
+    SMTP_SECURITY: Literal["plain", "starttls", "ssl"] = "starttls"
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = ""
+    SMTP_TIMEOUT_SECONDS: float = Field(default=10, ge=1, le=30)
 
     # Business rules (SRS 1.2 Business Rules)
     RATE_LIMIT_PER_MINUTE: int = 60          # BR-02
@@ -67,16 +81,12 @@ class Settings(BaseSettings):
     TRUST_PROXY_HEADERS: bool = False
 
     # development: chạy local | demo: bản online cho thầy/nhóm xem | production: thật
-    # development và demo trả link kích hoạt ngay khi đăng ký (vì chưa gửi email thật).
+    # All environments use real email verification; no demo activation bypass.
     ENV: str = "development"
 
     @property
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
-
-    @property
-    def show_demo_activation(self) -> bool:
-        return self.ENV in ("development", "demo")
 
     @property
     def async_database_url(self) -> str:
