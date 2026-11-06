@@ -1,17 +1,17 @@
 import unittest
 from datetime import datetime, timezone
-from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 import httpx
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI
+from pydantic import ValidationError
 
 from app.api.deps import get_optional_user
 from app.api.routes.auth import verify_email
 from app.core.database import get_db
 from app.core.security import create_guest_scan_view_token, decode_token
-from app.models.enums import UserStatus
+from app.schemas.auth import VerifyEmailRequest
 
 
 class AuthEdgeTests(unittest.IsolatedAsyncioTestCase):
@@ -41,20 +41,21 @@ class AuthEdgeTests(unittest.IsolatedAsyncioTestCase):
                     response = await client.get('/guest-capable', headers={'Authorization': header})
                     self.assertEqual(response.status_code, 401)
 
-    async def test_reopening_activation_link_preserves_original_verification_time(self):
-        timestamp = datetime(2026, 1, 1, tzinfo=timezone.utc)
-        user = SimpleNamespace(status=UserStatus.active, email_verified_at=timestamp)
-        db = SimpleNamespace(get=AsyncMock(return_value=user), commit=AsyncMock(), refresh=AsyncMock())
-        with patch('app.api.routes.auth.decode_token', return_value={'purpose': 'verify_email', 'sub': str(uuid4())}):
-            self.assertIs(await verify_email('fixture', db), user)
-        self.assertEqual(user.email_verified_at, timestamp)
+    async def test_one_time_token_is_forwarded_without_route_level_user_mutation(self):
+        """Email verification is now token-table based, not a JWT activation link."""
+        request = {"type": "http", "headers": [], "client": ("192.0.2.1", 1)}
+        db = AsyncMock()
+        payload = VerifyEmailRequest(token="x" * 43)
+        with patch("app.api.routes.auth.enforce_auth_limit", new=AsyncMock()), \
+             patch("app.api.routes.auth.consume_verification", new=AsyncMock()) as consume:
+            response = await verify_email(payload, request, db)
+        self.assertEqual(response.message, "Xác minh email thành công. Bạn có thể đăng nhập.")
+        consume.assert_awaited_once_with(db, payload.token)
+        # The route delegates all state changes to the transactional service.
+        db.get.assert_not_awaited()
         db.commit.assert_not_awaited()
 
-    async def test_bad_verification_subject_is_rejected_before_database_access(self):
-        for value in [None, '', 'not-a-uuid']:
-            db = AsyncMock()
-            with patch('app.api.routes.auth.decode_token', return_value={'purpose': 'verify_email', 'sub': value}):
-                with self.assertRaises(HTTPException) as caught:
-                    await verify_email('fixture', db)
-                self.assertEqual(caught.exception.status_code, 400)
-            db.get.assert_not_awaited()
+    def test_malformed_one_time_token_is_rejected_before_route_or_database_access(self):
+        for value in ("", "too-short", "!" * 43):
+            with self.subTest(value=value), self.assertRaises(ValidationError):
+                VerifyEmailRequest(token=value)

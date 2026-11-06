@@ -1,28 +1,26 @@
-// Dòng thông báo chạy ngang dưới header (giống "LIVE THREAT RADAR" trong ảnh mẫu).
-// Nội dung chỉ mô tả đúng những gì hệ thống đang làm — không bịa cảnh báo giả.
 const ITEMS = [
-  { tag: "[URL]", text: "Mỗi kết quả URL cho biết phương pháp phân tích và mô hình được sử dụng.", tone: "text-cyan" },
-  { tag: "[EMAIL]", text: "Phân tích email bằng C3-Phish cần kết nối tới dịch vụ mô hình.", tone: "text-violet" },
-  { tag: "[URL MODEL]", text: "Phân tích URL độc lập sử dụng kênh C3 XGBoost và TreeSHAP.", tone: "text-cyan" },
-  { tag: "[CACHE]", text: "Các lượt quét URL lặp lại có thể dùng kết quả trong Redis cache.", tone: "text-cyan" },
-  { tag: "[WORKFLOW]", text: "Quét URL → Phân tích email → Giải thích → Phản hồi.", tone: "text-violet" },
+  { tag: "[HỆ THỐNG]", text: "Theo dõi trạng thái sẵn sàng của dịch vụ qua chỉ báo trên thanh điều hướng.", tone: "text-safe" },
+  { tag: "[URL]", text: "Mỗi kết quả URL cho biết phương pháp phân tích và các dấu hiệu được ghi nhận.", tone: "text-cyan" },
+  { tag: "[EMAIL]", text: "Kết quả email hiển thị kết luận cùng thông tin giải thích khi mô hình cung cấp.", tone: "text-violet" },
+  { tag: "[CACHE]", text: "URL lặp lại có thể dùng kết quả trong bộ nhớ đệm; phương pháp trả về luôn được hiển thị trong kết quả.", tone: "text-cyan" },
+  { tag: "[QUY TRÌNH]", text: "Gửi nội dung → phân tích → xem kết luận và các dấu hiệu cần lưu ý.", tone: "text-violet" },
+  { tag: "[LƯU Ý]", text: "Kết quả là tín hiệu hỗ trợ đánh giá, cần được xác minh trước khi hành động.", tone: "text-warning" },
 ];
 
 function TickerItems() {
-  return <>{ITEMS.map((item) => <span key={item.tag} className={item.tone}>{item.tag} {item.text}</span>)}</>;
+  return <>{ITEMS.map((item) => <span key={item.tag} className={item.tone}><b>{item.tag}</b> {item.text}</span>)}</>;
 }
 
 export function ThreatTicker() {
   return (
-    <div className="demo-notice">
-      <span className="notice-label"><span className="live-dot" />BẢN THỬ NGHIỆM NGHIÊN CỨU</span>
-      <div className="notice-track">
-        {/* Nội dung lặp 2 lần để animation chạy vòng liền mạch; bản thứ 2 ẩn với trình đọc màn hình */}
-        <div className="notice-marquee">
+    <section className="threat-ticker" aria-label="Thông tin phân tích PhishDetect" tabIndex={0}>
+      <span className="ticker-label"><span className="ticker-live-dot" />Thông tin phân tích</span>
+      <div className="ticker-track">
+        <div className="ticker-marquee">
           <span><TickerItems /></span>
           <span aria-hidden="true"><TickerItems /></span>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

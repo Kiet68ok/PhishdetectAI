@@ -5,6 +5,7 @@ import { useAuth } from "../context/AuthContext";
 import { authApi } from "../api";
 import { REFRESH_TOKEN_KEY } from "../api/client";
 import { PageHeader, RoleBadge } from "../components/ui";
+import { GoogleLinkedCard } from "../components/GoogleAuth";
 
 const PASSWORD_RULE = /^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
 
@@ -46,6 +47,7 @@ export function ProfilePage() {
 
         <ChangePasswordCard />
       </div>
+      <GoogleLinkedCard />
     </div>
   );
 }

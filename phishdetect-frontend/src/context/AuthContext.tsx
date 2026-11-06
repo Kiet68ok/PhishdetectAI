@@ -9,6 +9,7 @@ interface AuthContextValue {
   user: User | null;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<User>;
+  completeGoogle: () => Promise<string>;
   register: (email: string, username: string, password: string, confirmPassword: string) => Promise<string | null>;
   logout: () => Promise<void>;
 }
@@ -87,6 +88,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return data.demo_verification_token ?? null;
   }
 
+  async function completeGoogle() {
+    const { data } = await authApi.googleComplete();
+    if (data.linked) return "/profile";
+    invalidateSession();
+    setAuthToken(data.access_token);
+    localStorage.setItem(REFRESH_TOKEN_KEY, data.refresh_token);
+    try {
+      const me = await authApi.me();
+      setUser(me.data);
+      return data.next === "/profile" ? "/profile" : "/";
+    } catch (error) {
+      if (localStorage.getItem(REFRESH_TOKEN_KEY) === data.refresh_token) clearSession();
+      throw error;
+    }
+  }
+
   async function logout() {
     const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
     try {
@@ -102,7 +119,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, isLoading, login, register, logout, completeGoogle }}>
       {isLoading ? <div className="min-h-screen flex items-center justify-center"><LoadingSpinner label="Đang khôi phục phiên đăng nhập..." /></div> : restoreError ? (
         <div className="min-h-screen flex items-center justify-center p-6"><div className="panel p-8 max-w-md space-y-4">
           <h1 className="text-xl font-bold">Không thể khôi phục phiên đăng nhập</h1>

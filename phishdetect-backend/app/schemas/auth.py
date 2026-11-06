@@ -110,6 +110,10 @@ class UserOut(BaseModel):
     username: str
     role: UserRole
     status: UserStatus
+    # This is derived from the server-side hash and deliberately never exposes it.
+    # The profile UI needs it to distinguish a Google-only account from an
+    # account that can perform password re-authentication.
+    has_password: bool
     created_at: datetime
 
     model_config = {"from_attributes": True}

@@ -23,7 +23,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex gap-2 mb-5">
-            <span className="pill bg-cyan/10 text-cyan">Đồ án tốt nghiệp · PIT490</span>
+            <span className="pill bg-cyan/10 text-cyan">Tài khoản PhishDetect AI</span>
           </div>
           <h1 className="text-5xl font-extrabold leading-tight tracking-tight mb-5">
             Nhận diện lừa đảo, <span className="text-gradient">an tâm hơn khi truy cập.</span>
