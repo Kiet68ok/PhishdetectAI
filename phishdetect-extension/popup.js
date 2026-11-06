@@ -221,7 +221,7 @@ function display(result, kind = "url") {
     malicious: value.email ? "Email này cần được chú ý" : "URL có dấu hiệu độc hại",
   };
   el("result").dataset.level = value.label;
-  el("verdict").textContent = titles[value.label] ?? "Unknown result";
+  el("verdict").textContent = titles[value.label] ?? "Chưa xác định kết quả";
   el("meaning").textContent = value.label === "safe"
     ? "Mô hình không gắn cờ nội dung này. Đây không phải là bảo đảm rằng website hoặc người gửi đáng tin cậy."
     : value.email
@@ -278,7 +278,7 @@ function stateMessage(state) {
     scanning: "Đang phân tích bằng PhishDetect API…",
     safe: "Không phát hiện mối đe dọa · mô hình không gắn cờ nội dung này.",
     suspicious: "Đáng ngờ · hãy xem xét kết quả trước khi tiếp tục.",
-    malicious: "Phishing/độc hại · tránh chia sẻ thông tin nhạy cảm.",
+    malicious: "Lừa đảo/độc hại · tránh chia sẻ thông tin nhạy cảm.",
     suppressed: "Gmail được quét theo email đang mở; bỏ qua quét URL của Gmail.",
     unknown: vietnameseMessage(state.message ?? "Chưa có kết quả; không thể xem đây là an toàn."),
     error: vietnameseMessage(state.message ?? "Lượt quét thất bại. Hãy kiểm tra backend rồi thử lại."),
@@ -433,7 +433,7 @@ el("auto-url").addEventListener("change", async event => {
     await chrome.storage.local.set({ autoUrlScan: enabled });
     await chrome.runtime.sendMessage({ type: enabled ? "AUTO_URL_ENABLED" : "AUTO_URL_DISABLED" });
     el("auto-status").textContent = enabled
-      ? "Auto URL Scan enabled. A non-blocking corner notification will show the API result."
+      ? "Đã bật quét URL. Kết quả hiện ở góc trang."
       : "Đã tắt tự động quét URL.";
     await refreshState();
   } catch (error) {

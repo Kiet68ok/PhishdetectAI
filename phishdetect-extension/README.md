@@ -28,7 +28,7 @@ Chrome / Edge Manifest V3 extension for automatic URL and opt-in Gmail email pro
 - Gmail is a single-page application. When the open-message route/DOM is detected, a non-blocking corner notification shows Scanning and then the actual API verdict. It never covers Gmail or intercepts the rest of the page. A single shared Shadow DOM notification is used to avoid overlapping URL/email cards.
 - Enabling Gmail reports permission and content-script injection failures in the popup instead of silently marking protection active. If Chrome cannot inject into an already-open Gmail tab, review the displayed permission error and reload that Gmail tab.
 - Email analysis uses Gmail's readable subject, sender, and visible body excerpt after removing quoted reply blocks where marked. It does not include raw MIME headers, attachments, or other original-message metadata; C3 results are limited to the request payload and fields returned by the backend.
-- Results are deduplicated in memory and cached in `chrome.storage.session` without C3 text explanations. The sensitive terms are returned to the current extension content script only for display and are not persisted in extension storage or logged. The latest redacted result is available in the popup.
+- Only simultaneous requests for the same open email are deduplicated. Completed email predictions are not reused as an inference cache. The latest redacted display state is kept in `chrome.storage.session` without C3 text explanations; sensitive terms are returned to the current content script only for display and are not persisted or logged.
 - Disable the toggle to stop monitoring and remove the Gmail optional permission. A message already sent to the backend may finish.
 
 ## API contracts and result links
@@ -39,6 +39,8 @@ Chrome / Edge Manifest V3 extension for automatic URL and opt-in Gmail email pro
 - Extension guest scans receive a signed, read-only share token that expires after 15 minutes. The popup opens `/shared-scan#<token>`; the frontend removes the token from the address bar and exchanges it in a POST body. The shared view omits the full URL, email text, sender and detailed explanations. Anyone possessing the short-lived link can view the limited scan summary until it expires.
 
 ## Privacy and configuration
+
+**Future server deployment:** this version accepts localhost HTTP endpoints only. A public HTTPS API cannot be enabled by changing the popup address alone. HTTPS endpoint validation, optional permissions, CORS and consent need a separately reviewed change and real Chrome tests before server use. Continue using the current local workflow; see the [deployment preparation guide](../docs/DEPLOYMENT.md). This preparation does not change the manifest, scan logic or the data sent by the extension.
 
 - The default API and website are `http://127.0.0.1:18000`. A separate development API often uses `http://127.0.0.1:8000`; configure the frontend website origin separately (for example `http://127.0.0.1:5173`).
 - Use **Kiểm tra kết nối API** in the popup's connection settings to request the local API host permission when needed and verify both `/health` and `/api/email-engine`. A failed scan notification includes the API address it tried.
