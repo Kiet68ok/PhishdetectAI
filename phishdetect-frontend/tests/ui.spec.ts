@@ -54,6 +54,28 @@ test("reference dark theme, dashboard quick scan and scanner results stay consis
   await page.screenshot({ path: "test-results/final-scan-result.png", fullPage: true });
 });
 
+test("extension download page exposes a safe Drive link and complete local install guide", async ({ page }) => {
+  await mockAPI(page);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/extension");
+
+  const download = page.getByRole("link", { name: "Tải Extension từ Google Drive" });
+  await expect(download).toHaveAttribute("href", "https://drive.google.com/drive/folders/12os58wHqxoL9E-8mbc_cJXY5QqwhsDKz");
+  await expect(download).toHaveAttribute("target", "_blank");
+  await expect(download).toHaveAttribute("rel", /noopener/);
+  await expect(download).toHaveAttribute("rel", /noreferrer/);
+  await expect(page.getByRole("heading", { name: "Cài đặt trong 7 bước" })).toBeVisible();
+  await expect(page.getByText("chrome://extensions", { exact: true })).toBeVisible();
+  await expect(page.getByText("manifest.json", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(/Chức năng quét yêu cầu kết nối đến/)).toBeVisible();
+  await expect(page.getByText("Lưu ý về bản thử nghiệm", { exact: true })).toBeVisible();
+  await expect(page.getByText("Không tìm thấy tệp manifest.json?", { exact: true })).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/extension");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
 test("signed-in pages, explanation and feedback work in the redesigned layout", async ({ page }) => {
   await mockAPI(page, true);
   const errors: string[] = [];
