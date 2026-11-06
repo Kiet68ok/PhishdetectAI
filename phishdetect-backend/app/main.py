@@ -12,7 +12,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.exc import OperationalError, InterfaceError, TimeoutError as DatabaseTimeout
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import admin, auth, feedback, history, scan, research, published_results
+from app.api.routes import admin, auth, feedback, history, scan, research, published_results, google_auth
 from app.core.config import settings
 from app.core.logging import protect_access_logs
 from app.core.database import AsyncSessionLocal, init_db
@@ -119,6 +119,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(google_auth.router)
 app.include_router(scan.router)
 app.include_router(history.router)
 app.include_router(feedback.router)

@@ -1,0 +1,41 @@
+.auth-card { padding: 28px; }
+.auth-eyebrow { color: rgb(var(--accent)); font-size: 11px; letter-spacing: .1em; font-weight: 800; text-transform: uppercase; margin-bottom: 12px; }
+.auth-card h1 { font-size: 25px; line-height: 1.3; font-weight: 800; letter-spacing: -.035em; margin-bottom: 10px; }
+.auth-lead { font-size: 14px; color: rgb(var(--ink-dim)); line-height: 1.7; margin-bottom: 24px; }
+.auth-form { display: grid; gap: 17px; }
+.auth-field label { display:block; font-size: 13px; font-weight: 600; margin-bottom: 7px; color: rgb(var(--ink)); }
+.auth-password { position: relative; }
+.auth-password input { padding-right: 46px; }
+.auth-password button { position: absolute; right: 5px; top: 3px; bottom: 3px; width: 38px; display: grid; place-items: center; border-radius: 7px; color: rgb(var(--ink-dim)); }
+.auth-password button:hover { color: rgb(var(--accent)); background: rgb(var(--accent) / .1); }
+.auth-help { font-size: 12px; line-height: 1.7; color: rgb(var(--ink-dim)); margin-top: 7px; }
+.auth-inline-link { display:flex; justify-content:flex-end; margin-top:8px; font-size:12px; font-weight:650; }
+.auth-inline-link a { color:rgb(var(--accent)); text-underline-offset:3px; }
+.auth-inline-link a:hover { color:#a5ddfa; text-decoration:underline; }
+.auth-notice { display: flex; align-items: flex-start; gap: 10px; padding: 13px 14px; border-radius: 12px; background: rgb(var(--accent) / .07); border: 1px solid rgb(var(--accent) / .22); font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+.auth-notice svg { flex-shrink: 0; margin-top: 3px; }
+.auth-notice.error { color: #ffacb9; border-color: rgb(var(--danger) / .3); background: rgb(var(--danger) / .06); }
+.auth-status-icon { display:grid; place-items:center; width:56px; height:56px; border-radius:16px; color:rgb(var(--accent)); background:rgb(var(--accent) / .1); border:1px solid rgb(var(--accent) / .25); margin-bottom:22px; }
+.auth-status-icon.success { color:rgb(var(--safe)); background:rgb(var(--safe) / .1); border-color:rgb(var(--safe) / .25); }
+.auth-status-icon.error { color:rgb(var(--warning)); background:rgb(var(--warning) / .08); border-color:rgb(var(--warning) / .25); }
+.auth-email-address { display:block; color:rgb(var(--ink)); font-weight:700; overflow-wrap:anywhere; margin-top:8px; }
+.auth-divider { border-top:1px solid rgb(var(--edge)); padding-top:20px; margin-top:22px; }
+.auth-footer { font-size:13px; color:rgb(var(--ink-dim)); text-align:center; line-height:1.8; margin-top:20px; }
+.auth-footer a { color:rgb(var(--accent)); font-weight:600; }
+.auth-footer a:hover { text-decoration:underline; }
+.auth-actions { display:grid; gap:12px; margin-top:24px; }
+.auth-steps { display:flex; align-items:center; gap:8px; font-size:11px; color:rgb(var(--ink-dim)); margin-bottom:22px; }
+.auth-steps span { white-space:nowrap; }
+.auth-steps i { flex:1; height:1px; background:rgb(var(--edge)); }
+.auth-steps .current { color:rgb(var(--accent)); font-weight:700; }
+@media(max-width:420px) { .auth-card { padding:22px 18px; } .auth-card h1 { font-size:23px; } }
+.google-login .auth-divider { display:flex; align-items:center; gap:12px; border:0; padding:0; margin:22px 0 16px; font-size:12px; color:rgb(var(--ink-dim)); }
+.google-login .auth-divider::before,.google-login .auth-divider::after { content:""; height:1px; flex:1; background:rgb(var(--edge)); }
+.google-button { display:flex; align-items:center; justify-content:center; gap:12px; width:100%; min-height:46px; padding:11px 16px; border:1px solid #8e918f; border-radius:8px; color:#e3e3e3; background:#131314; font-family:inherit; font-size:14px; font-weight:600; line-height:1.4; transition:background .15s,border-color .15s; }
+.google-button svg { flex:none; }
+.google-button:hover:not(:disabled) { background:#242628; border-color:#c4c7c5; }
+.google-button:focus-visible { outline:3px solid #38bdf8; outline-offset:3px; }
+.google-button:disabled { opacity:.55; cursor:not-allowed; }
+.google-login .auth-help { margin-top:10px; line-height:1.6; }
+.google-linked-status { display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:13px; flex-wrap:wrap; }
+.google-profile .auth-form { max-width:420px; }

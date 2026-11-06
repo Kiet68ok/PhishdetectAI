@@ -20,6 +20,13 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_HOURS: int = 24
 
+    GOOGLE_OAUTH_ENABLED: bool = False
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
+    GOOGLE_REDIRECT_URI: str = ""
+    GOOGLE_OAUTH_TTL_SECONDS: int = Field(default=600, ge=60, le=900)
+    GOOGLE_OAUTH_REQUESTS_PER_MINUTE: int = Field(default=20, ge=1, le=100)
+
     # Business rules (SRS 1.2 Business Rules)
     RATE_LIMIT_PER_MINUTE: int = 60          # BR-02
     URL_CACHE_TTL_SECONDS: int = 86400       # BR-03 (24h)

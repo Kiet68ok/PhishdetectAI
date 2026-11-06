@@ -26,6 +26,12 @@ export interface LoginResponse {
 }
 
 export const authApi = {
+  googleStatus: () => apiClient.get<{ enabled: boolean }>("/api/auth/google/status"),
+  googleStart: () => apiClient.post<{ authorization_url: string }>("/api/auth/google/start", { next: "/" }, { withCredentials: true }),
+  googleLink: (current_password: string) => apiClient.post<{ authorization_url: string }>("/api/auth/google/link/start", { current_password }, { withCredentials: true }),
+  googleLinked: () => apiClient.get<{ linked: boolean; enabled: boolean; has_password: boolean }>("/api/auth/google/linked"),
+  googleComplete: () => apiClient.post<LoginResponse & { linked: boolean; next: string }>("/api/auth/google/complete", {}, { withCredentials: true }),
+
   register: (data: { email: string; username: string; password: string; confirm_password: string }) =>
     apiClient.post<User & { demo_verification_token?: string | null }>("/api/auth/register", data),
 

@@ -53,9 +53,9 @@ export function DashboardPage() {
           <div className="radar-core"><ShieldCheck size={34} strokeWidth={1.8} /></div>
         </div>
         <div className="hero-content">
-        <div className="hero-tags"><span>Đồ án tốt nghiệp • PhishDetect AI</span><span>Phân tích URL và email</span></div>
-        <h1>Nhận diện lừa đảo<br /><span className="text-gradient">với kết quả dễ hiểu hơn.</span></h1>
-        <p className="hero-description">Kiểm tra URL và email đáng ngờ trong cùng một không gian. Xem phần giải thích của mô hình URL và các dấu hiệu trong thư trước khi quyết định có nên tin tưởng.</p>
+        <div className="hero-tags"><span>Phân tích an toàn trực tuyến</span><span>URL và email</span></div>
+        <h1>Phát hiện dấu hiệu <span className="text-gradient">lừa đảo trực tuyến.</span></h1>
+        <p className="hero-description">Kiểm tra URL và email đáng ngờ. Xem kết quả phân tích cùng những dấu hiệu cần lưu ý trước khi truy cập hoặc phản hồi.</p>
         <form onSubmit={quickScan} className="hero-scan">
           <Search size={22} strokeWidth={1.7} />
           <input aria-label="Quét nhanh URL" value={url} onChange={(e) => { setUrl(e.target.value); setScanResult(null); setScanError(null); }} maxLength={2048} required disabled={scanning} placeholder="Nhập URL đáng ngờ (ví dụ: https://example.com/verify-account)" />
@@ -63,15 +63,14 @@ export function DashboardPage() {
         </form>
         {scanError && <p role="alert" className="scan-error mt-4 mb-0 max-w-[860px]">{scanError}</p>}
         <div className="hero-actions">
-          <Link to="/url-scan" className="btn-secondary"><Globe size={18} className="text-cyan" />Công cụ quét URL<ArrowRight size={15} /></Link>
-          <Link to="/email-scan" className="btn-secondary"><Mail size={18} className="text-violet" />Công cụ quét email<ArrowRight size={15} /></Link>
-          <Link to="/extension" className="btn-secondary"><Puzzle size={18} className="text-safe" />Tiện ích trình duyệt<ArrowRight size={15} /></Link>
+          <Link to="/email-scan" className="btn-secondary"><Mail size={18} className="text-violet" />Kiểm tra email<ArrowRight size={15} /></Link>
+          <Link to={user ? "/history" : "/register"} className="btn-secondary"><HistoryIcon size={18} className="text-cyan" />{user ? "Xem lịch sử phân tích" : "Lưu kết quả của bạn"}<ArrowRight size={15} /></Link>
         </div>
         </div>
       </section>
       {scanResult && <div ref={resultRef} className="dashboard-result" aria-live="polite"><ScanResultPanel key={scanResult.scan_id} result={scanResult} /></div>}
       <div className="dashboard-features">
-        {[{ icon: Cpu, title: "Hiểu kết luận", text: "Xem các dấu hiệu làm căn cứ cho kết quả. Mỗi kết quả cho biết công cụ và phương pháp giải thích được sử dụng." }, { icon: Zap, title: "Tái sử dụng kết quả URL", text: "Các lần kiểm tra URL lặp lại có thể dùng kết quả đã lưu trong bộ nhớ đệm để tránh xử lý không cần thiết." }, { icon: Layers, title: "Phân tích email và liên kết", text: "Kiểm tra nội dung thư, dấu hiệu khẩn cấp và URL được nhúng trong email." }, { icon: ShieldCheck, title: "Phân tích URL bằng XGBoost", text: "Xem điểm số mô hình, đặc trưng URL được trích xuất và các đóng góp TreeSHAP." }].map(({icon: Icon, title, text}) => <div key={title} className="panel feature-card"><div className="feature-symbol"><Icon size={24} strokeWidth={1.7} /></div><h2>{title}</h2><p>{text}</p></div>)}
+        {[{ icon: Cpu, to: "/url-scan", title: "Phân tích URL", text: "Dán địa chỉ trang web để xem các tín hiệu rủi ro trước khi truy cập." }, { icon: Layers, to: "/email-scan", title: "Email và liên kết", text: "Đọc các dấu hiệu từ nội dung thư, người gửi và URL được nhúng." }, { icon: Zap, to: user ? "/history" : "/register", title: "Xem lại kết quả", text: "Lưu lịch sử để đối chiếu kết luận, phương pháp phân tích và phản hồi của bạn." }, { icon: Puzzle, to: "/extension", title: "Tiện ích trình duyệt", text: "Nhận cảnh báo khi bạn chủ động bật quét URL hoặc Gmail trên trình duyệt." }].map(({icon: Icon, to, title, text}) => <Link key={title} to={to} className="panel feature-card feature-link"><div className="feature-symbol"><Icon size={24} strokeWidth={1.7} /></div><h2>{title}<ArrowRight size={17} aria-hidden="true" /></h2><p>{text}</p></Link>)}
       </div>
       <div className="overview-lower">
       {user ? (
@@ -101,7 +100,7 @@ export function DashboardPage() {
                   <div className="min-w-0">
                     <div className="text-sm font-mono text-ink truncate">{item.input_preview}</div>
                     <div className="text-xs text-ink-dim mt-1">
-                      {new Date(item.created_at).toLocaleString("vi-VN")} · {item.model_version?.startsWith("mock-") ? "quy tắc demo" : ({ ml: "Mô hình", cache: "Bộ nhớ đệm", threat_feed: "Nguồn dữ liệu cũ" } as Record<string, string>)[item.detection_method] ?? item.detection_method}{item.model_version && !item.model_version.startsWith("mock-") ? ` · ${item.model_version}` : ""}
+                      {new Date(item.created_at).toLocaleString("vi-VN")} · {item.scan_type === "email" ? "Email" : "URL"}
                     </div>
                   </div>
                 </div>
@@ -130,8 +129,8 @@ export function DashboardPage() {
           </div>
         </div>
       )}
-      <div className="panel overflow-hidden"><div className="panel-heading"><h2>Từ dữ liệu đầu vào đến thông tin hữu ích</h2><ShieldCheck size={17} className="text-cyan" /></div>
-        {[{title: "Gửi liên kết hoặc email", text: "Dán nội dung hoặc chọn một ví dụ để bắt đầu."}, {title: "Xem các dấu hiệu", text: "Đọc kết luận cùng phần giải thích."}, {title: "Gửi phản hồi", text: "Lưu lượt quét và báo cáo nếu bạn cho rằng kết luận chưa chính xác."}].map((step, i) => <div key={step.title} className="how-step"><span className="step-number">0{i + 1}</span><div><strong>{step.title}</strong><p>{step.text}</p></div></div>)}
+      <div className="panel overflow-hidden"><div className="panel-heading"><h2>Cách đọc kết quả</h2><ShieldCheck size={17} className="text-cyan" /></div>
+        {[{title: "Gửi URL hoặc email", text: "Dán nội dung cần kiểm tra hoặc chọn một ví dụ để bắt đầu."}, {title: "Đọc kết luận và dấu hiệu", text: "Xem mức rủi ro cùng các thông tin giải thích được cung cấp."}, {title: "Tự xác minh trước khi hành động", text: "Không chia sẻ thông tin nhạy cảm chỉ dựa trên một kết quả phân tích."}].map((step, i) => <div key={step.title} className="how-step"><span className="step-number">0{i + 1}</span><div><strong>{step.title}</strong><p>{step.text}</p></div></div>)}
       </div>
       </div>
     </div>

@@ -4,6 +4,7 @@ import { Link, Navigate } from "react-router-dom";
 import { UserPlus, MailCheck } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { AuthShell } from "../components/AuthShell";
+import { GoogleLoginButton } from "../components/GoogleAuth";
 
 const PASSWORD_RULE = /^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
 
@@ -121,6 +122,7 @@ export function RegisterPage() {
             {isSubmitting ? "Đang tạo tài khoản..." : "Tạo tài khoản"}
           </button>
         </form>
+        <GoogleLoginButton register />
       </div>
 
       <p className="text-sm text-ink-dim text-center mt-4">

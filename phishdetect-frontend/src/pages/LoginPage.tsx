@@ -4,6 +4,7 @@ import { Link, Navigate, useNavigate, useLocation } from "react-router-dom";
 import { LogIn } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { AuthShell } from "../components/AuthShell";
+import { GoogleLoginButton } from "../components/GoogleAuth";
 
 export function LoginPage() {
   const { login, user } = useAuth();
@@ -78,6 +79,7 @@ export function LoginPage() {
             {isSubmitting ? "Đang đăng nhập..." : "Đăng nhập"}
           </button>
         </form>
+        <GoogleLoginButton />
       </div>
 
       <p className="text-sm text-ink-dim text-center mt-4">

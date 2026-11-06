@@ -17,6 +17,7 @@ import { SharedScanPage } from "./pages/SharedScanPage";
 import { ExtensionPage } from "./pages/ExtensionPage";
 
 import { VerifyEmailPage } from "./pages/VerifyEmailPage";
+import { GoogleCompletePage } from "./pages/GoogleCompletePage";
 
 function RouteScroll() {
   const { pathname } = useLocation();
@@ -31,6 +32,7 @@ export default function App() {
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/auth/google/complete" element={<GoogleCompletePage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/shared-scan" element={<SharedScanPage />} />
