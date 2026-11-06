@@ -25,6 +25,22 @@ export interface LoginResponse {
   expires_in_hours: number;
 }
 
+/** Matches RegistrationOut from app/api/routes/auth.py. */
+export interface RegistrationResponse extends User {
+  delivery_status: "sent" | "failed";
+  resend_after_seconds: number;
+}
+
+export interface VerificationMessage {
+  message: string;
+  resend_after_seconds?: number;
+}
+
+export interface ResendVerificationResponse {
+  message: string;
+  resend_after_seconds: number;
+}
+
 export const authApi = {
   googleStatus: () => apiClient.get<{ enabled: boolean }>("/api/auth/google/status"),
   googleStart: () => apiClient.post<{ authorization_url: string }>("/api/auth/google/start", { next: "/" }, { withCredentials: true }),
@@ -39,7 +55,14 @@ export const authApi = {
     apiClient.post("/api/auth/reset-password", data),
 
   register: (data: { email: string; username: string; password: string; confirm_password: string }) =>
-    apiClient.post<User & { demo_verification_token?: string | null }>("/api/auth/register", data),
+    apiClient.post<RegistrationResponse>("/api/auth/register", data),
+
+  verifyEmail: (token: string) =>
+    apiClient.post<VerificationMessage>("/api/auth/verify-email", { token }),
+
+  resendVerification: (email: string) =>
+    apiClient.post<ResendVerificationResponse>(
+      "/api/auth/resend-verification", { email }),
 
   login: (data: { email: string; password: string }) =>
     apiClient.post<LoginResponse>("/api/auth/login", data),

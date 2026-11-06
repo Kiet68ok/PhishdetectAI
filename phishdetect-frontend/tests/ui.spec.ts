@@ -44,7 +44,7 @@ test("reference dark theme, dashboard quick scan and scanner results stay consis
   await page.getByRole("textbox", { name: "Quét nhanh URL" }).fill("https://example.com/verify-account");
   await page.getByRole("button", { name: "Phân tích", exact: true }).click();
   await expect(page.locator(".dashboard-result")).toContainText("ĐÁNG NGỜ");
-  await page.getByRole("link", { name: "Công cụ quét URL" }).click();
+  await page.getByRole("link", { name: "Phân tích URL" }).click();
   await page.getByRole("button", { name: /Địa chỉ IP làm máy chủ/ }).click();
   await expect(page.locator(".result-panel")).toHaveCount(0);
   await page.getByRole("button", { name: "Phân tích URL", exact: true }).click();
@@ -61,7 +61,7 @@ test("signed-in pages, explanation and feedback work in the redesigned layout", 
   for (const width of [1910, 820]) {
     await page.setViewportSize({ width, height: 960 });
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: /Nhận diện lừa đảo/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Phát hiện dấu hiệu lừa đảo trực tuyến" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     if (width === 1910) await page.screenshot({ path: "test-results/reference-admin-dashboard.png", fullPage: true });
   }
