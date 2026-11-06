@@ -228,9 +228,14 @@ class EmailVerificationIntegration(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.client.get("/api/admin/stats", headers={"Authorization": "Bearer " + response.json()["access_token"]})).status_code, 200)
 
     async def test_migration_version_and_only_hash_storage(self):
+        from pathlib import Path
+        from alembic.config import Config
+        from alembic.script import ScriptDirectory
+
         async with AsyncSessionLocal() as db:
             revision = (await db.execute(text("SELECT version_num FROM alembic_version"))).scalar_one()
-            self.assertEqual(revision, "20261103_02")
+            config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+            self.assertEqual(revision, ScriptDirectory.from_config(config).get_current_head())
             columns = (await db.execute(text("SELECT column_name FROM information_schema.columns WHERE table_name='email_verification_tokens'"))).scalars().all()
             self.assertIn("token_hash", columns)
             self.assertNotIn("token", columns)
@@ -256,15 +261,28 @@ class EmailVerificationIntegration(unittest.IsolatedAsyncioTestCase):
             conn.execute(text("INSERT INTO users (id,email,username,password_hash,role,status) VALUES (:id,'legacy@example.com','legacy','fixture-hash','admin','active')"), {'id': uid})
             conn.execute(text("INSERT INTO auth_sessions (id,user_id,refresh_token_hash,expires_at) VALUES (:id,:uid,:hash,now()+interval '1 day')"), {'id': sid, 'uid': uid, 'hash': 'a'*64})
             conn.execute(text("INSERT INTO scan_history (id,user_id,scan_type,source,input_data,input_hash,result_label,confidence_score,risk_level,detection_method,processing_time_ms) VALUES (:id,:uid,'url','web','synthetic preserved fixture',:hash,'safe',0.1,'low','ml',1)"), {'id': history_id, 'uid': uid, 'hash': 'b'*64})
-            before = {t: conn.execute(text(f'SELECT row_to_json(t)::text FROM {t} t ORDER BY id')).scalars().all()
-                      for t in ('users','auth_sessions','scan_history')}
+            legacy_user_columns = (
+                "id,email,username,password_hash,role,status,"
+                "email_verified_at,created_at,updated_at"
+            )
+
+            def legacy_rows(table):
+                if table == "users":
+                    statement = (
+                        "SELECT row_to_json(t)::text FROM "
+                        f"(SELECT {legacy_user_columns} FROM users ORDER BY id) t"
+                    )
+                else:
+                    statement = f"SELECT row_to_json(t)::text FROM {table} t ORDER BY id"
+                return conn.execute(text(statement)).scalars().all()
+
+            before = {t: legacy_rows(t) for t in ('users', 'auth_sessions', 'scan_history')}
             cfg = Config(str(Path(__file__).resolve().parents[1] / 'alembic.ini'))
             cfg.attributes['connection'] = conn
             command.upgrade(cfg, '20261103_01')
             command.downgrade(cfg, 'base')  # Only the empty token table is removed.
             command.upgrade(cfg, '20261103_01')
-            after = {t: conn.execute(text(f'SELECT row_to_json(t)::text FROM {t} t ORDER BY id')).scalars().all()
-                     for t in before}
+            after = {t: legacy_rows(t) for t in before}
             self.assertEqual(before, after)
             conn.execute(text("INSERT INTO email_verification_tokens (id,user_id,token_hash,expires_at) VALUES (:id,:uid,:hash,now()+interval '1 day')"),
                          {'id': uuid4(), 'uid': uid, 'hash': 'c'*64})

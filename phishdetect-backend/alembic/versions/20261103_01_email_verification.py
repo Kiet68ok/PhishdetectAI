@@ -14,6 +14,11 @@ depends_on = None
 
 
 def upgrade():
+    # The User ORM model in this foundation already supports password-less
+    # identities and records how an address was verified.  Make the existing
+    # database schema match that model before application code can query it.
+    op.alter_column("users", "password_hash", existing_type=sa.String(255), nullable=True)
+    op.add_column("users", sa.Column("email_verified_via", sa.String(20), nullable=True))
     op.create_table("email_verification_tokens",
         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
         sa.Column("user_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
@@ -30,10 +35,18 @@ def downgrade():
     # Only empty-table rollback is automatic. Never destroy issued credentials.
     if context_offline():
         raise RuntimeError("Downgrade requires an online empty-table check")
-    if op.get_bind().execute(sa.text("SELECT EXISTS (SELECT 1 FROM email_verification_tokens)")).scalar():
+    conn = op.get_bind()
+    if conn.execute(sa.text("SELECT EXISTS (SELECT 1 FROM email_verification_tokens)")).scalar():
         raise RuntimeError("Token records exist; archive/rollback requires explicit operator review")
+    if conn.execute(sa.text(
+        "SELECT EXISTS (SELECT 1 FROM users "
+        "WHERE password_hash IS NULL OR email_verified_via IS NOT NULL)"
+    )).scalar():
+        raise RuntimeError("User verification/password state exists; rollback requires explicit operator review")
     op.drop_index("ix_email_verification_user_id", table_name="email_verification_tokens")
     op.drop_table("email_verification_tokens")
+    op.drop_column("users", "email_verified_via")
+    op.alter_column("users", "password_hash", existing_type=sa.String(255), nullable=False)
 
 
 def context_offline():
