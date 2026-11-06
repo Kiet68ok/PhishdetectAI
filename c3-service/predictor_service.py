@@ -6,9 +6,13 @@ conformal decision. No DNS lookup or request to the submitted URL occurs here.
 """
 from __future__ import annotations
 
+import hashlib
 import ipaddress
+import json
 import math
 import re
+from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import urlsplit
 
@@ -69,9 +73,27 @@ def _dependencies():
     from c3phish.features import URL_FEATURE_NAMES
     from c3phish.io_parse import build_record
     from c3phish.predictor import records_to_data
+    import c3phish.features as features
+
+    # Identify the exact preprocessing implementation and pinned runtime once
+    # during startup.  The digest never leaves the service; only a hash derived
+    # from it is returned so Redis can reject stale URL results safely.
+    try:
+        digest = hashlib.sha256()
+        for source in sorted(Path(features.__file__).parent.glob("*.py")):
+            digest.update(source.name.encode())
+            digest.update(source.read_bytes())
+        for package in ("numpy", "scipy", "scikit-learn", "xgboost", "pandas", "beautifulsoup4", "lxml"):
+            digest.update(f"{package}:{version(package)}".encode())
+    except (OSError, PackageNotFoundError, TypeError) as exc:
+        raise RuntimeError(
+            "C3 URL preprocessing fingerprint could not be calculated; "
+            "refusing to expose cacheable URL results."
+        ) from exc
     return SimpleNamespace(
         np=np, xgb=xgb, names=URL_FEATURE_NAMES,
         build_record=build_record, records_to_data=records_to_data,
+        preprocessing_digest=digest.hexdigest(),
     )
 
 
@@ -86,11 +108,28 @@ class PredictorService:
         self.model_revision = model_revision
         self.deps = dependencies if dependencies is not None else _dependencies()
         self.model = engine.models["c3"]["m"].fU.m
+        # Saving XGBoost's in-memory representation is performed once at
+        # startup, not for each inference request.  Any failure disables this
+        # cacheable endpoint rather than emitting a made-up identity.
+        try:
+            digest = hashlib.sha256(self.model.get_booster().save_raw(raw_format="ubj"))
+            digest.update(self.deps.preprocessing_digest.encode())
+            self.artifact_fingerprint = digest.hexdigest()
+        except Exception as exc:
+            raise RuntimeError(
+                "C3 URL model fingerprint could not be calculated; "
+                "refusing to expose cacheable URL results."
+            ) from exc
 
     def info(self) -> dict:
+        identity = json.dumps(
+            [self.artifact_fingerprint, self.model_revision, self.threshold],
+            separators=(",", ":"),
+        )
         return {
             "status": "ready", "provider": "c3_url", "model": MODEL_NAME,
             "model_revision": self.model_revision,
+            "inference_fingerprint": hashlib.sha256(identity.encode()).hexdigest(),
             "scope": "url_channel", "score_kind": "url_channel_score",
             "threshold": self.threshold, "calibrated": False,
             "fetches_url": False, "note": URL_NOTE,
