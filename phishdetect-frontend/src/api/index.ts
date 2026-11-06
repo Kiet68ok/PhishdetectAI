@@ -32,6 +32,12 @@ export const authApi = {
   googleLinked: () => apiClient.get<{ linked: boolean; enabled: boolean; has_password: boolean }>("/api/auth/google/linked"),
   googleComplete: () => apiClient.post<LoginResponse & { linked: boolean; next: string }>("/api/auth/google/complete", {}, { withCredentials: true }),
 
+  forgotPassword: (email: string) => apiClient.post<{ message: string; retry_after_seconds: number }>(
+    "/api/auth/forgot-password", { email }),
+
+  resetPassword: (data: { token: string; new_password: string; confirm_password: string }) =>
+    apiClient.post("/api/auth/reset-password", data),
+
   register: (data: { email: string; username: string; password: string; confirm_password: string }) =>
     apiClient.post<User & { demo_verification_token?: string | null }>("/api/auth/register", data),
 

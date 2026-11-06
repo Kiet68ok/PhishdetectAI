@@ -71,6 +71,7 @@ export function LoginPage() {
               className="input-field"
               placeholder="••••••••"
             />
+            <div className="auth-inline-link"><Link to="/forgot-password">Quên mật khẩu?</Link></div>
           </div>
 
           {error && <p role="alert" className="text-sm text-danger">{error}</p>}

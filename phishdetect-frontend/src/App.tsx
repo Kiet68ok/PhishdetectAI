@@ -18,6 +18,8 @@ import { ExtensionPage } from "./pages/ExtensionPage";
 
 import { VerifyEmailPage } from "./pages/VerifyEmailPage";
 import { GoogleCompletePage } from "./pages/GoogleCompletePage";
+import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
+import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 
 function RouteScroll() {
   const { pathname } = useLocation();
@@ -34,6 +36,8 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/auth/google/complete" element={<GoogleCompletePage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/shared-scan" element={<SharedScanPage />} />
 
