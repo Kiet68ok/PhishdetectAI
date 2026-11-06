@@ -16,12 +16,10 @@ import httpx
 from jose import jwt
 from sqlalchemy import select, text
 
-from app.core.config import settings
+from auth_test_local import assert_isolated
 
-if (os.environ.get("ENV") != "auth-test" or "127.0.0.1:15432/phishdetect_auth_test" not in settings.DATABASE_URL
-        or settings.REDIS_URL != "redis://127.0.0.1:16379/0"
-        or settings.SMTP_HOST != "127.0.0.1" or settings.SMTP_PORT != 11025):
-    raise RuntimeError("Refusing integration tests outside the isolated auth-test stack")
+assert_isolated()
+from app.core.config import settings
 
 from app.core.database import AsyncSessionLocal, engine
 from app.core.security import hash_password
@@ -41,7 +39,10 @@ class EmailVerificationIntegration(unittest.IsolatedAsyncioTestCase):
         self.password = "FixtureEmail123!"
         self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app,
             client=("192.0.2." + str(int(uuid4().hex[:2], 16) % 250 + 1), 1234)), base_url="http://auth-test")
-        self.mail = httpx.AsyncClient(base_url="http://127.0.0.1:18025", timeout=5)
+        self.mail = httpx.AsyncClient(
+            base_url=os.getenv("AUTH_TEST_MAILPIT_HTTP", "http://127.0.0.1:18025"),
+            timeout=5,
+        )
         # No test should ever call C3 or other upstream endpoints.
         self.assertEqual(settings.C3_BASE_URL, "")
 
@@ -252,7 +253,13 @@ class EmailVerificationIntegration(unittest.IsolatedAsyncioTestCase):
         def probe(conn):
             conn.exec_driver_sql(f'CREATE SCHEMA "{schema}"')
             conn.exec_driver_sql(f'SET LOCAL search_path TO "{schema}"')
-            Base.metadata.create_all(conn, tables=[t for t in Base.metadata.sorted_tables if t.name not in {'email_verification_tokens', 'auth_identities'}])
+            Base.metadata.create_all(
+                conn,
+                tables=[
+                    t for t in Base.metadata.sorted_tables
+                    if t.name not in {'email_verification_tokens', 'auth_identities', 'password_reset_tokens'}
+                ],
+            )
             conn.exec_driver_sql('ALTER TABLE users DROP COLUMN email_verified_via')
             conn.exec_driver_sql('ALTER TABLE users ALTER COLUMN password_hash SET NOT NULL')
             uid = uuid4()

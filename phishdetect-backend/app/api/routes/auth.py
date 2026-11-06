@@ -26,12 +26,16 @@ from app.schemas.auth import (
     UserOut,
     RegistrationOut,
     EmailRequest,
+    ForgotPasswordMessage,
+    ForgotPasswordRequest,
+    ResetPasswordRequest,
     VerifyEmailRequest,
     VerificationMessage,
 )
 from app.services.audit_service import write_audit_log
 from app.services.auth_rate_limit import enforce_auth_limit, enforce_auth_email_limit
 from app.services.email_verification import consume_verification, deliver_resend, issue_verification
+from app.services.password_reset import consume_password_reset, deliver_password_reset
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -109,6 +113,42 @@ async def resend_verification(payload: EmailRequest, request: Request, backgroun
         message="Yêu cầu đã được tiếp nhận. Nếu tài khoản đang chờ xác minh và dịch vụ gửi thư khả dụng, bạn sẽ nhận được email. Hãy kiểm tra cả thư mục Spam.",
         resend_after_seconds=settings.VERIFICATION_COOLDOWN_SECONDS,
     )
+
+
+@router.post("/forgot-password", response_model=ForgotPasswordMessage, status_code=status.HTTP_202_ACCEPTED)
+async def forgot_password(
+    payload: ForgotPasswordRequest,
+    request: Request,
+    background_tasks: BackgroundTasks,
+):
+    """Accept recovery requests without disclosing account/provider state."""
+    await enforce_auth_limit(request, "forgot_password", payload.email, namespace="password_reset")
+    background_tasks.add_task(deliver_password_reset, payload.email)
+    return ForgotPasswordMessage(
+        message=(
+            "Nếu email đã được đăng ký bằng mật khẩu PhishDetect và dịch vụ gửi thư khả dụng, "
+            "chúng tôi sẽ gửi hướng dẫn đặt lại mật khẩu."
+        ),
+        retry_after_seconds=settings.VERIFICATION_COOLDOWN_SECONDS,
+    )
+
+
+@router.post("/reset-password", status_code=status.HTTP_204_NO_CONTENT)
+async def reset_password(
+    payload: ResetPasswordRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    user = await consume_password_reset(db, payload.token, payload.new_password)
+    await write_audit_log(
+        db,
+        actor_user_id=user.id,
+        action="password_reset",
+        resource_type="user",
+        resource_id=str(user.id),
+        client_ip=get_client_ip(request),
+    )
+    await db.commit()
 
 
 @router.post("/login", response_model=TokenResponse)

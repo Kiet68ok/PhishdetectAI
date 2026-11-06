@@ -75,7 +75,7 @@ apiClient.interceptors.response.use((response) => {
     throw new axios.CanceledError("Session changed");
   }
   if (error.response?.status !== 401 || !config ||
-      /\/auth\/(login|register|refresh|verify-email|google\/(start|complete))/.test(config.url ?? "")) throw error;
+      /\/auth\/(login|register|refresh|verify-email|resend-verification|forgot-password|reset-password|google\/(start|complete))/.test(config.url ?? "")) throw error;
   if (config._retried || !localStorage.getItem(REFRESH_TOKEN_KEY)) {
     clearSession();
     throw error;

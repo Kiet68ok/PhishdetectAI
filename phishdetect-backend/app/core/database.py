@@ -36,6 +36,7 @@ async def init_db() -> None:
         shap,
         threat,
         user,
+        password_reset,
     )
 
     async with engine.begin() as conn:
@@ -44,7 +45,7 @@ async def init_db() -> None:
         def create_legacy_tables(sync):
             legacy = MetaData()
             for table in Base.metadata.sorted_tables:
-                if table.name not in {"auth_identities", "email_verification_tokens"}:
+                if table.name not in {"auth_identities", "email_verification_tokens", "password_reset_tokens"}:
                     table.to_metadata(legacy)
             legacy.create_all(sync)
         await conn.run_sync(create_legacy_tables)

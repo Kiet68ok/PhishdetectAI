@@ -131,3 +131,36 @@ class VerifyEmailRequest(BaseModel):
 class VerificationMessage(BaseModel):
     message: str
     resend_after_seconds: int = 0
+
+
+class ForgotPasswordRequest(EmailRequest):
+    """The public response must not reveal whether a password account exists."""
+
+
+class ForgotPasswordMessage(BaseModel):
+    message: str
+    retry_after_seconds: int = 0
+
+
+class ResetPasswordRequest(BaseModel):
+    # secrets.token_urlsafe(32) produces 43 URL-safe characters.
+    token: str = Field(min_length=43, max_length=43, pattern=r"^[A-Za-z0-9_-]{43}$")
+    new_password: str
+    confirm_password: str
+
+    @field_validator("new_password")
+    @classmethod
+    def password_strength(cls, value: str) -> str:
+        if not validate_password_strength(value):
+            raise ValueError(
+                "Password must be at least 8 characters and include an uppercase "
+                "letter, a number, and a special character; maximum 72 UTF-8 bytes."
+            )
+        return value
+
+    @field_validator("confirm_password")
+    @classmethod
+    def passwords_match(cls, value: str, info):
+        if "new_password" in info.data and value != info.data["new_password"]:
+            raise ValueError("Passwords do not match")
+        return value
