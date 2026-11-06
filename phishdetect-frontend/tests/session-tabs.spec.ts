@@ -83,7 +83,7 @@ test('an old request returning 401 cannot revoke a new account session from anot
     release();
     await oldResponse;
     await page.getByRole('link', { name: 'Hồ sơ của tôi', exact: true }).click();
-    await expect(page.locator('.sidebar-note')).toContainText('New reviewer');
+    await expect(page.getByRole('main').getByText('New reviewer', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Đăng xuất', exact: true })).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem('phishdetect_refresh_token'))).toBe('new-refresh');
   } finally { release(); }

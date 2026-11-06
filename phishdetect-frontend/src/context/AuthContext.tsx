@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { authApi } from "../api";
+import { authApi, type RegistrationResponse } from "../api";
 import { setAuthToken, refreshSession, clearSession, invalidateSession, REFRESH_TOKEN_KEY } from "../api/client";
 import axios from "axios";
 import { LoadingSpinner } from "../components/ui";
@@ -10,7 +10,7 @@ interface AuthContextValue {
   isLoading: boolean;
   login: (email: string, password: string) => Promise<User>;
   completeGoogle: () => Promise<string>;
-  register: (email: string, username: string, password: string, confirmPassword: string) => Promise<string | null>;
+  register: (email: string, username: string, password: string, confirmPassword: string) => Promise<RegistrationResponse>;
   logout: () => Promise<void>;
 }
 
@@ -85,7 +85,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function register(email: string, username: string, password: string, confirmPassword: string) {
     const { data } = await authApi.register({ email: email.trim(), username: username.trim(), password, confirm_password: confirmPassword });
-    return data.demo_verification_token ?? null;
+    return data;
   }
 
   async function completeGoogle() {

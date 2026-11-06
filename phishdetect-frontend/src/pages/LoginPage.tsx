@@ -1,4 +1,5 @@
 import { errorMessage } from "../api/errors";
+import axios from "axios";
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useLocation } from "react-router-dom";
 import { LogIn } from "lucide-react";
@@ -15,6 +16,7 @@ export function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [needsVerification, setNeedsVerification] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // SCR-01: Login is Guest-only — an already-authenticated session skips it.
@@ -24,6 +26,7 @@ export function LoginPage() {
     e.preventDefault();
     if (isSubmitting) return;
     setError(null);
+    setNeedsVerification(false);
     setIsSubmitting(true);
     try {
       const loggedInUser = await login(email, password);
@@ -32,6 +35,7 @@ export function LoginPage() {
       navigate(destination ?? (loggedInUser.role === "admin" ? "/admin" : "/"), { replace: true });
     } catch (err: any) {
       setError(errorMessage(err, "Đăng nhập không thành công. Hãy kiểm tra thông tin đăng nhập."));
+      setNeedsVerification(axios.isAxiosError(err) && err.response?.data?.detail === "Account is pending");
     } finally {
       setIsSubmitting(false);
     }
@@ -74,7 +78,10 @@ export function LoginPage() {
             <div className="auth-inline-link"><Link to="/forgot-password">Quên mật khẩu?</Link></div>
           </div>
 
-          {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+          {error && <div role="alert" className="text-sm text-danger space-y-2">
+            <p>{error}</p>
+            {needsVerification && <Link to="/verification-pending" state={{ email: email.trim() }} className="text-cyan hover:underline inline-block">Gửi lại email xác minh</Link>}
+          </div>}
 
           <button type="submit" disabled={isSubmitting} className="btn-primary w-full">
             {isSubmitting ? "Đang đăng nhập..." : "Đăng nhập"}

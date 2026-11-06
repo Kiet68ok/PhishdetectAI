@@ -17,6 +17,7 @@ import { SharedScanPage } from "./pages/SharedScanPage";
 import { ExtensionPage } from "./pages/ExtensionPage";
 
 import { VerifyEmailPage } from "./pages/VerifyEmailPage";
+import { VerificationPendingPage } from "./pages/VerificationPendingPage";
 import { GoogleCompletePage } from "./pages/GoogleCompletePage";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
@@ -36,6 +37,7 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/auth/google/complete" element={<GoogleCompletePage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
+          <Route path="/verification-pending" element={<VerificationPendingPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/register" element={<RegisterPage />} />
