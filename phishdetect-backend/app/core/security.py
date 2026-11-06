@@ -25,7 +25,9 @@ def hash_password(password: str) -> str:
     return bcrypt.hashpw(raw, bcrypt.gensalt()).decode("utf-8")
 
 
-def verify_password(plain_password: str, password_hash: str) -> bool:
+def verify_password(plain_password: str, password_hash: str | None) -> bool:
+    if not password_hash:
+        return False
     # Preserve login for existing legacy hashes, which were truncated to 72 bytes.
     try:
         raw = plain_password.encode("utf-8")[:_BCRYPT_MAX_BYTES]
@@ -40,12 +42,6 @@ def create_access_token(user_id: UUID, role: str, session_id: UUID) -> str:
     """BR-09: access tokens expire exactly 24h after issuance."""
     expire = datetime.now(timezone.utc) + timedelta(hours=settings.ACCESS_TOKEN_EXPIRE_HOURS)
     payload = {"sub": str(user_id), "role": role, "sid": str(session_id), "purpose": "access", "exp": expire}
-    return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
-
-
-def create_email_verification_token(user_id: UUID) -> str:
-    expire = datetime.now(timezone.utc) + timedelta(hours=24)
-    payload = {"sub": str(user_id), "purpose": "verify_email", "exp": expire}
     return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 
 

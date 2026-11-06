@@ -2,7 +2,7 @@ from collections.abc import AsyncGenerator
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
-from sqlalchemy import text
+from sqlalchemy import MetaData, text
 
 from app.core.config import settings
 
@@ -39,7 +39,14 @@ async def init_db() -> None:
     )
 
     async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+        # Email verification credentials are created only through Alembic.
+        def create_legacy_tables(sync):
+            legacy = MetaData()
+            for table in Base.metadata.sorted_tables:
+                if table.name != "email_verification_tokens":
+                    table.to_metadata(legacy)
+            legacy.create_all(sync)
+        await conn.run_sync(create_legacy_tables)
     # Additive, idempotent upgrade for existing PostgreSQL installations.
     # Commit the enum addition before any request can use the new value.
     async with engine.begin() as conn:
