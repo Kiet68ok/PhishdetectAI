@@ -27,9 +27,9 @@ services:
       timeout: 5s
       retries: 5
 
-  # Trình xem dữ liệu PostgreSQL qua web (giống MongoDB Compass / Mongo Express).
-  # Mở http://localhost:8081 — tự kết nối sẵn vào DB phishdetect, không cần đăng nhập.
-  # Chỉ dùng khi chạy local: ai mở được trang này là xem/sửa được toàn bộ DB.
+
+
+
   pgweb:
     image: sosedoff/pgweb:latest
     container_name: phishdetect-dbviewer
@@ -37,7 +37,7 @@ services:
       - /usr/bin/pgweb
       - --bind=0.0.0.0
       - --listen=8081
-      # "postgres" là tên service ở trên (trong mạng Docker, container gọi nhau bằng tên service)
+
       - --url=postgres://phishdetect:phishdetect@postgres:5432/phishdetect?sslmode=disable
     ports:
       - "127.0.0.1:8081:8081"

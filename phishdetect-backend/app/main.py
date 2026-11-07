@@ -142,10 +142,10 @@ async def health_check():
     return {"status": "ok"}
 
 
-# ---- Giao diện web (chỉ dùng khi deploy) ------------------------------------
-# Khi FRONTEND_DIST trỏ tới bản build React, backend phục vụ luôn giao diện ở cùng địa chỉ
-# (giống app.use(express.static("dist")) trong Express). Đặt SAU các router API để
-# /api/... và /health luôn được xử lý trước.
+
+
+
+
 _frontend_dist = Path(settings.FRONTEND_DIST).resolve() if settings.FRONTEND_DIST else None
 
 if _frontend_dist and (_frontend_dist / "index.html").is_file():
@@ -153,12 +153,12 @@ if _frontend_dist and (_frontend_dist / "index.html").is_file():
 
     @app.get("/{full_path:path}", include_in_schema=False)
     async def serve_frontend(full_path: str):
-        # Đường dẫn API không tồn tại thì trả 404 JSON, không trả trang web.
+
         if full_path.startswith("api/"):
             raise HTTPException(404, "Not Found")
-        # File tĩnh ở gốc (favicon...). resolve() + kiểm tra thư mục cha để chặn "../" đọc file ngoài dist.
+
         candidate = (_frontend_dist / full_path).resolve()
         if full_path and candidate.is_file() and _frontend_dist in candidate.parents:
             return FileResponse(candidate)
-        # Mọi đường dẫn khác (/login, /admin, /scan/123...) đều trả index.html để React Router xử lý.
+
         return FileResponse(_frontend_dist / "index.html")

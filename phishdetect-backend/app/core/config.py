@@ -64,27 +64,27 @@ class Settings(BaseSettings):
     OPENPHISH_FEED_URL: str = "https://openphish.com/feed.txt"
     PHISHTANK_FEED_URL: str = "https://data.phishtank.com/data/online-valid.json"
     PHISHTANK_API_KEY: str = ""
-    # Feed PhishTank rất lớn (hàng chục nghìn URL, file JSON nặng): gói server free 512 MB RAM
-    # có thể bị tràn bộ nhớ khi tải. Bản online tắt đi, chỉ dùng OpenPhish.
+
+
     PHISHTANK_ENABLED: bool = True
 
-    # Bản online: nếu đặt cả 2 biến này, lúc khởi động server tự tạo tài khoản admin (nếu chưa có).
+
     ADMIN_EMAIL: str = ""
     ADMIN_PASSWORD: str = ""
 
-    # Thư mục chứa bản build React (npm run build). Có giá trị thì backend phục vụ luôn giao diện
-    # web ở cùng địa chỉ → chỉ cần deploy 1 service. Chạy local thì để trống (dùng Vite 5173).
+
+
     FRONTEND_DIST: str = ""
 
     # CORS
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000"
     # Add chrome-extension://<installed-id> to CORS_ORIGINS for direct clients.
 
-    # Chỉ bật khi backend chạy sau reverse proxy thật (nginx...) có ghi X-Forwarded-For.
-    # Chạy local thì để False, nếu không client có thể giả IP để né rate limit.
+
+
     TRUST_PROXY_HEADERS: bool = False
 
-    # development: chạy local | demo: bản online cho thầy/nhóm xem | production: thật
+
     # All environments use real email verification; no demo activation bypass.
     ENV: str = "development"
 

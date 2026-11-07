@@ -59,8 +59,8 @@ async def list_my_history(
     if end_date:
         conditions.append(ScanHistory.created_at <= end_date)
     if keyword:
-        # Trong LIKE, "%" và "_" là ký tự đại diện. Escape chúng để tìm "%" là tìm đúng ký tự "%",
-        # không phải "khớp mọi thứ".
+
+
         escaped = keyword.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         conditions.append(ScanHistory.input_data.ilike(f"%{escaped}%", escape="\\"))
 

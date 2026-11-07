@@ -240,8 +240,8 @@ async def change_password(
 
     current_user.password_hash = hash_password(payload.new_password)
 
-    # Đổi mật khẩu thì các phiên đăng nhập khác (máy khác, tab bị lộ token...) phải bị thu hồi.
-    # Riêng phiên đang dùng (keep_refresh_token) được giữ lại để người dùng không bị đá ra.
+
+
     keep_hash = _hash_refresh_token(payload.keep_refresh_token) if payload.keep_refresh_token else None
     now = datetime.now(timezone.utc)
     active_sessions = await db.execute(

@@ -1,4 +1,4 @@
-# Bí mật & cấu hình máy cá nhân — KHÔNG đẩy lên GitHub (dùng file .env.example làm mẫu)
+
 .env
 **/.env
 .env.*
@@ -12,7 +12,7 @@
 .agents/
 .aws/
 
-# Thư viện & file build (cài/build lại được)
+
 node_modules/
 dist/
 __pycache__/
@@ -22,12 +22,12 @@ venv/
 *.tsbuildinfo
 .pytest_cache/
 
-# Kết quả test
+
 test-results/
 playwright-report/
 .tmp/
 
-# Bản sao lưu database (có dữ liệu tài khoản) và tài liệu cá nhân
+
 *.zip
 *.sql
 *.docx
@@ -45,3 +45,6 @@ c3-service/.venv/
 c3-service/runtime-reports/
 c3-service/vendor-manifest.json
 c3-service/runtime.env
+
+
+.github/.copilot/*
