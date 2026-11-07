@@ -44,6 +44,7 @@ c3-service/.venv/
 c3-service/runtime-reports/
 c3-service/vendor-manifest.json
 c3-service/runtime.env
+c3-service/vendor/*
 
 
 .github/.copilot/*
