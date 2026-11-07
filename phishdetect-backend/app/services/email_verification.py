@@ -42,15 +42,21 @@ async def issue_verification(db: AsyncSession, user: User) -> bool:
     All tokens for the account are revoked after successful verification.
     """
     raw = secrets.token_urlsafe(32)
-    row = EmailVerificationToken(user_id=user.id, token_hash=token_digest(raw),
-        expires_at=datetime.now(timezone.utc) + timedelta(seconds=settings.VERIFICATION_TOKEN_TTL_SECONDS))
+    row = EmailVerificationToken(
+        user_id=user.id, 
+        token_hash=token_digest(raw),
+        expires_at=datetime.now(timezone.utc) + timedelta(seconds=settings.VERIFICATION_TOKEN_TTL_SECONDS)
+    )
     db.add(row)
     await db.flush()
     try:
         await send_verification_email(user.email, user.username, raw)
+        # 🟢 Thêm log khi gửi email thành công
+        logger.info("Verification email successfully sent to %s (user_id=%s).", user.email, user.id)
     except EmailDeliveryError as exc:
         row.revoked_at = datetime.now(timezone.utc)
-        logger.warning("Verification email was not accepted by the configured transport (reason=%s).", exc.reason_code)
+        # 🔴 Log khi gửi email thất bại (đã có sẵn)
+        logger.warning("Verification email was not accepted by the configured transport for %s (reason=%s).", user.email, exc.reason_code)
         return False
     return True
 
