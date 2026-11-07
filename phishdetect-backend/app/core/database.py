@@ -47,10 +47,6 @@ async def init_db() -> None:
             for table in Base.metadata.sorted_tables:
                 if table.name not in {"email_verification_tokens", "auth_identities"}:
                     table.to_metadata(legacy)
-            # A fresh installation starts at the legacy shape; only Alembic may add auth schema.
-            users = legacy.tables["users"]
-            if "email_verified_via" in users.c:
-                users._columns.remove(users.c.email_verified_via)
             users.c.password_hash.nullable = False
             legacy.create_all(sync)
         await conn.run_sync(create_legacy_tables)
