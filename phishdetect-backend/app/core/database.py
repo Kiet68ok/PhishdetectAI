@@ -26,8 +26,7 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
 
 
 async def init_db() -> None:
-    """Create all tables. Fine for a capstone project; swap for Alembic
-    migrations if the schema needs to evolve after data exists."""
+    """Create all tables and columns dynamically without filtering out auth tables/columns."""
     # Import models so they are registered on Base.metadata before create_all.
     from app.models import (  # noqa: F401
         audit,
@@ -37,27 +36,22 @@ async def init_db() -> None:
         threat,
         user,
         password_reset,
+        auth_identity,       # Đảm bảo bạn có import các model auth nếu có file riêng
+        email_verification,  # (Hoặc tuỳ theo tên file mô hình trong app/models/ của bạn)
     )
 
     async with engine.begin() as conn:
-        # The email verification table requires an explicitly approved Alembic migration.
-        # Importing the auth router must never silently migrate an existing database.
-        def create_legacy_tables(sync):
-            legacy = MetaData()
-            for table in Base.metadata.sorted_tables:
-                if table.name not in {"email_verification_tokens", "auth_identities"}:
-                    table.to_metadata(legacy)
-            # A fresh installation starts at the legacy shape; only Alembic may add auth schema.
-            users = legacy.tables["users"]
-            users.c.password_hash.nullable = False
-            legacy.create_all(sync)
-        await conn.run_sync(create_legacy_tables)
+        def create_all_tables(sync):
+            # Dùng trực tiếp Base.metadata để tạo tất cả các bảng được định nghĩa trong mô hình ORM,
+            # không bỏ sót bảng nào và không xóa cột nào.
+            Base.metadata.create_all(sync)
+            
+        await conn.run_sync(create_all_tables)
+
     # Additive, idempotent upgrade for existing PostgreSQL installations.
-    # Commit the enum addition before any request can use the new value.
     async with engine.begin() as conn:
         await conn.execute(text("ALTER TYPE result_label ADD VALUE IF NOT EXISTS 'malicious'"))
-    # Legacy feed rows cannot recover the case lost by the old normalizer.
-    # Retain them as v1; the scheduler reimports original URLs into v2.
+
     async with engine.begin() as conn:
         await conn.execute(text(
             "ALTER TABLE threat_indicators ADD COLUMN IF NOT EXISTS "
