@@ -7,7 +7,7 @@ Python 3.12/FastAPI, giữ nguyên `vendor/c3phish/`, `vendor/webapp/`, model v�
 Nếu chưa có vendor, từ thư mục gốc:
 
 ```powershell
-python c3-service/prepare_vendor.py --archive "<path-to-C3Phish_experiment_v2.zip>" --include-validation
+python c3-service/prepare_vendor.py --archive "C:\Users\dotha\OneDrive\Desktop\srs\C3Phish_experiment_v2.zip" --include-validation
 docker compose -f c3-service/compose.yml up --build -d
 Invoke-RestMethod http://127.0.0.1:8001/api/health
 ```

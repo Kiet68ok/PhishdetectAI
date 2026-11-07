@@ -26,10 +26,14 @@ class Settings(BaseSettings):
     GOOGLE_REDIRECT_URI: str = ""
     GOOGLE_OAUTH_TTL_SECONDS: int = Field(default=600, ge=60, le=900)
     GOOGLE_OAUTH_REQUESTS_PER_MINUTE: int = Field(default=20, ge=1, le=100)
+
     # Email ownership verification. No simulated sender or activation bypass.
     VERIFICATION_WEB_ORIGIN: str = ""
     VERIFICATION_TOKEN_TTL_SECONDS: int = Field(default=86400, ge=60, le=172800)
     VERIFICATION_COOLDOWN_SECONDS: int = Field(default=60, ge=1, le=3600)
+    # Password-reset credentials deliberately have a much shorter lifetime than
+    # account-verification links. Delivery uses the same configured web origin
+    # and SMTP transport as verification mail.
     RESET_PASSWORD_TOKEN_TTL_SECONDS: int = Field(default=900, ge=60, le=3600)
     AUTH_REQUESTS_PER_MINUTE: int = Field(default=20, ge=1, le=1000)
     AUTH_EMAILS_PER_HOUR: int = Field(default=5, ge=1, le=100)

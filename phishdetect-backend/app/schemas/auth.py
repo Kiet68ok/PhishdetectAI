@@ -14,6 +14,7 @@ class EmailRequest(BaseModel):
     @field_validator("email")
     @classmethod
     def normalize_email(cls, value: str) -> str:
+        # Match the existing lower(email) uniqueness rule; preserve dots and + tags.
         return value.strip().lower()
 
 
@@ -115,6 +116,7 @@ class UserOut(BaseModel):
     # account that can perform password re-authentication.
     has_password: bool
     created_at: datetime
+    has_password: bool = True
 
     model_config = {"from_attributes": True}
 
@@ -134,7 +136,7 @@ class VerificationMessage(BaseModel):
 
 
 class ForgotPasswordRequest(EmailRequest):
-    """The public response must not reveal whether a password account exists."""
+    """An email-only request whose response must not reveal account state."""
 
 
 class ForgotPasswordMessage(BaseModel):
@@ -143,7 +145,8 @@ class ForgotPasswordMessage(BaseModel):
 
 
 class ResetPasswordRequest(BaseModel):
-    # secrets.token_urlsafe(32) produces 43 URL-safe characters.
+    # tokens are generated with secrets.token_urlsafe(32): exactly 43 URL-safe
+    # characters. Keeping them out of query strings prevents referrer leakage.
     token: str = Field(min_length=43, max_length=43, pattern=r"^[A-Za-z0-9_-]{43}$")
     new_password: str
     confirm_password: str

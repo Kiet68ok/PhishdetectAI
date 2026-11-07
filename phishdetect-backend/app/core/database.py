@@ -40,13 +40,18 @@ async def init_db() -> None:
     )
 
     async with engine.begin() as conn:
-        # Credential/identity tables are managed only by Alembic, never
-        # implicitly created during application startup.
+        # The email verification table requires an explicitly approved Alembic migration.
+        # Importing the auth router must never silently migrate an existing database.
         def create_legacy_tables(sync):
             legacy = MetaData()
             for table in Base.metadata.sorted_tables:
-                if table.name not in {"auth_identities", "email_verification_tokens", "password_reset_tokens"}:
+                if table.name not in {"email_verification_tokens", "auth_identities"}:
                     table.to_metadata(legacy)
+            # A fresh installation starts at the legacy shape; only Alembic may add auth schema.
+            users = legacy.tables["users"]
+            if "email_verified_via" in users.c:
+                users._columns.remove(users.c.email_verified_via)
+            users.c.password_hash.nullable = False
             legacy.create_all(sync)
         await conn.run_sync(create_legacy_tables)
     # Additive, idempotent upgrade for existing PostgreSQL installations.

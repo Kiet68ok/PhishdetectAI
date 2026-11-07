@@ -1,83 +1,52 @@
-import { useLayoutEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { AlertCircle, Check, ShieldCheck } from "lucide-react";
 import { authApi } from "../api";
-import { errorMessage } from "../api/errors";
+import { authError } from "../api/auth-errors";
 import { AuthShell } from "../components/AuthShell";
-
-const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
-
-function tokenFromFragment(hash: string): string {
-  return new URLSearchParams(hash.startsWith("#") ? hash.slice(1) : hash).get("token") ?? "";
-}
+import "../auth.css";
 
 export function VerifyEmailPage() {
   const location = useLocation();
-  const [token, setToken] = useState(() => tokenFromFragment(location.hash));
+  const [token, setToken] = useState(() => new URLSearchParams(location.hash.slice(1)).get("token") ?? "");
   const [status, setStatus] = useState<"ready" | "loading" | "done" | "error">("ready");
   const [error, setError] = useState("");
-
-  useLayoutEffect(() => {
-    const incoming = tokenFromFragment(location.hash);
-    setToken(incoming);
-    setStatus("ready");
-    setError("");
-
+  useEffect(() => {
+    const incoming = new URLSearchParams(location.hash.slice(1)).get("token");
     if (incoming) {
-      // Fragments are not sent in requests or Referer headers. Remove this
-      // credential from visible browser history before the user can continue.
-      window.history.replaceState(window.history.state, "", location.pathname + location.search);
+      setToken(incoming);
+      setStatus("ready");
+      setError("");
+      // Remove credentials from the visible address/history; keep only in component memory.
+      window.history.replaceState(window.history.state, "", location.pathname);
     }
-  }, [location.hash, location.pathname, location.search]);
-
-  const validToken = TOKEN_PATTERN.test(token);
-  const completed = status === "done";
-  const failed = status === "error" || (!validToken && !completed);
-
+  }, [location.hash, location.pathname]);
+  const valid = /^[A-Za-z0-9_-]{43}$/.test(token);
   async function verify() {
-    if (!validToken || status === "loading") return;
-    setStatus("loading");
-    setError("");
-    try {
-      await authApi.verifyEmail(token);
-      setToken("");
-      setStatus("done");
-    } catch (requestError) {
-      setError(errorMessage(requestError, "Chưa xác minh được email. Vui lòng thử lại."));
-      setStatus("error");
-    }
+    if (!valid || status === "loading") return;
+    setStatus("loading"); setError("");
+    try { await authApi.verifyEmail(token); setStatus("done"); setToken(""); }
+    catch (err) { setError(authError(err, "Chưa xác minh được email. Vui lòng thử lại.").message); setStatus("error"); }
   }
-
-  return (
-    <AuthShell>
-      <div className="panel p-7 space-y-5">
-        <div className={`w-12 h-12 rounded-xl border flex items-center justify-center ${completed ? "bg-safe/10 border-safe/20 text-safe" : failed ? "bg-danger/10 border-danger/20 text-danger" : "bg-cyan/10 border-cyan/20 text-cyan"}`}>
-          {completed ? <Check size={24} /> : failed ? <AlertCircle size={24} /> : <ShieldCheck size={24} />}
-        </div>
-        <div>
-          <h1 className="text-2xl font-extrabold mb-2">
-            {completed ? "Xác minh email thành công" : failed ? "Chưa thể xác minh email" : "Hoàn tất xác minh email"}
-          </h1>
-          <p className="text-sm text-ink-dim leading-relaxed">
-            {completed
-              ? "Tài khoản của bạn đã được kích hoạt. Bạn có thể đăng nhập và sử dụng PhishDetect AI."
-              : failed
-                ? "Liên kết có thể thiếu mã, đã hết hạn hoặc đã được sử dụng. Hãy yêu cầu một email xác minh mới."
-                : "Mã xác minh đã được lấy an toàn từ liên kết email. Nhấn nút bên dưới để xác nhận tài khoản."}
-          </p>
-        </div>
-
-        {failed && <p role="alert" className="text-sm text-danger">{error || "Liên kết xác minh chưa đầy đủ. Hãy mở lại liên kết trong email mới nhất."}</p>}
-        {completed && <p role="status" className="text-sm text-safe">Địa chỉ email đã được xác nhận.</p>}
-
-        <div className="flex flex-wrap gap-3">
-          {validToken && !completed && <button type="button" className="btn-primary" disabled={status === "loading"} onClick={verify}>
-            {status === "loading" ? "Đang xác minh..." : "Xác minh email"}
-          </button>}
-          {failed && <Link to="/verification-pending" className="btn-secondary">Gửi lại email xác minh</Link>}
-          <Link to="/login" className={completed ? "btn-primary" : "btn-secondary"}>Đến trang đăng nhập</Link>
-        </div>
-      </div>
-    </AuthShell>
-  );
+  const success = status === "done";
+  const failed = status === "error" || (!valid && !success);
+  return <AuthShell><div className="panel auth-card">
+    <div className={`auth-status-icon ${success ? "success" : failed ? "error" : ""}`}>
+      {success ? <Check size={28} /> : failed ? <AlertCircle size={28} /> : <ShieldCheck size={28} />}
+    </div>
+    <div className="auth-eyebrow">Xác minh email</div>
+    <h1>{success ? "Xác minh email thành công" : failed ? "Chưa thể xác minh email" : "Hoàn tất bước xác minh"}</h1>
+    <p className="auth-lead">
+      {success ? "Tài khoản PhishDetect AI của bạn đã được kích hoạt. Bạn có thể đăng nhập và bắt đầu sử dụng hệ thống."
+      : failed ? "Bạn có thể yêu cầu một email xác minh mới nếu liên kết không còn hiệu lực."
+      : "Nhấn nút bên dưới để xác nhận địa chỉ email và kích hoạt tài khoản của bạn."}
+    </p>
+    {failed && <div role="alert" className="auth-notice error"><AlertCircle size={17} /><span>{error || "Liên kết thiếu mã xác minh hoặc thuộc phiên bản cũ. Hãy mở lại liên kết trong email mới nhất."}</span></div>}
+    {success && <p role="status" className="auth-notice"><ShieldCheck size={17} />Địa chỉ email đã được xác nhận.</p>}
+    <div className="auth-actions">
+      {valid && !success && <button className="btn-primary" disabled={status === "loading"} onClick={verify}>{status === "loading" ? "Đang xác minh…" : "Xác minh email"}</button>}
+      {failed && <Link to="/verification-pending" className="btn-secondary">Gửi lại email xác minh</Link>}
+      <Link to="/login" className={success ? "btn-primary" : "btn-secondary"}>Đến trang đăng nhập</Link>
+    </div>
+  </div></AuthShell>;
 }

@@ -1,6 +1,7 @@
 import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
+
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,7 +35,8 @@ from app.schemas.auth import (
 )
 from app.services.audit_service import write_audit_log
 from app.services.auth_rate_limit import enforce_auth_limit, enforce_auth_email_limit
-from app.services.email_verification import consume_verification, deliver_resend, issue_verification
+from app.services.email_verification import issue_verification, consume_verification, deliver_resend
+from app.services.auth_session import issue_session
 from app.services.password_reset import consume_password_reset, deliver_password_reset
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -80,6 +82,8 @@ async def register(payload: RegisterRequest, request: Request, db: AsyncSession 
         await db.rollback()
         raise HTTPException(409, "Email or username is already registered") from None
 
+    # Conflict responses still count toward the IP request limit, but must not
+    # consume a verification-email slot or impose a cooldown on a corrected form.
     await enforce_auth_email_limit(payload.email)
     sent = await issue_verification(db, user)
 
@@ -108,11 +112,13 @@ async def verify_email(payload: VerifyEmailRequest, request: Request, db: AsyncS
 @router.post("/resend-verification", response_model=VerificationMessage, status_code=202)
 async def resend_verification(payload: EmailRequest, request: Request, background_tasks: BackgroundTasks):
     await enforce_auth_limit(request, "resend", payload.email)
+    # Respond before looking up the account or waiting for SMTP, including for unknown emails.
     background_tasks.add_task(deliver_resend, payload.email)
+    # Same status/body for unknown, verified, blocked, and delivery-failure cases.
+    # Never claim a message was delivered for an email we cannot acknowledge publicly.
     return VerificationMessage(
         message="Yêu cầu đã được tiếp nhận. Nếu tài khoản đang chờ xác minh và dịch vụ gửi thư khả dụng, bạn sẽ nhận được email. Hãy kiểm tra cả thư mục Spam.",
-        resend_after_seconds=settings.VERIFICATION_COOLDOWN_SECONDS,
-    )
+        resend_after_seconds=settings.VERIFICATION_COOLDOWN_SECONDS)
 
 
 @router.post("/forgot-password", response_model=ForgotPasswordMessage, status_code=status.HTTP_202_ACCEPTED)
@@ -121,7 +127,7 @@ async def forgot_password(
     request: Request,
     background_tasks: BackgroundTasks,
 ):
-    """Accept recovery requests without disclosing account/provider state."""
+    """Accept recovery requests without disclosing account/password-provider state."""
     await enforce_auth_limit(request, "forgot_password", payload.email, namespace="password_reset")
     background_tasks.add_task(deliver_password_reset, payload.email)
     return ForgotPasswordMessage(
@@ -164,27 +170,7 @@ async def login(payload: LoginRequest, request: Request, db: AsyncSession = Depe
     if user.status != UserStatus.active:
         raise HTTPException(status.HTTP_403_FORBIDDEN, f"Account is {user.status.value}")
 
-    refresh_token = secrets.token_urlsafe(48)
-    session = AuthSession(
-        user_id=user.id,
-        refresh_token_hash=_hash_refresh_token(refresh_token),
-        expires_at=datetime.now(timezone.utc) + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS),
-    )
-    db.add(session)
-    await db.flush()
-    access_token = create_access_token(user.id, user.role.value, session.id)
-
-    await write_audit_log(
-        db, actor_user_id=user.id, action="user_login", resource_type="user",
-        resource_id=str(user.id), client_ip=get_client_ip(request),
-    )
-    await db.commit()
-
-    return TokenResponse(
-        access_token=access_token,
-        refresh_token=refresh_token,
-        expires_in_hours=settings.ACCESS_TOKEN_EXPIRE_HOURS,
-    )
+    return await issue_session(db, user, request)
 
 
 @router.post("/refresh", response_model=TokenResponse)

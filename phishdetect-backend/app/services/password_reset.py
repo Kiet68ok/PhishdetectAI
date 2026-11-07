@@ -24,7 +24,12 @@ def token_digest(token: str) -> str:
 
 
 async def issue_password_reset(db: AsyncSession, user: User) -> bool:
-    """Send a new token before invalidating older usable links."""
+    """Create a single-use token and send it before invalidating older links.
+
+    Caller holds the user row lock and commits or rolls back. If SMTP rejects
+    the message, the unusable new row is revoked and earlier working links are
+    intentionally left intact.
+    """
     raw = secrets.token_urlsafe(32)
     now = datetime.now(timezone.utc)
     row = PasswordResetToken(
@@ -41,6 +46,7 @@ async def issue_password_reset(db: AsyncSession, user: User) -> bool:
         logger.warning("Password-reset email was not accepted by the configured transport (reason=%s).", exc.reason_code)
         return False
 
+    # A newer link accepted by SMTP supersedes every active older link.
     await db.execute(
         update(PasswordResetToken)
         .where(
@@ -55,18 +61,23 @@ async def issue_password_reset(db: AsyncSession, user: User) -> bool:
 
 
 async def deliver_password_reset(email: str) -> None:
-    """Background delivery with the same public outcome for every email."""
+    """Background delivery with a uniform public response for every email."""
     try:
         async with AsyncSessionLocal() as db:
-            user = (await db.execute(
-                select(User).where(func.lower(User.email) == email.lower()).with_for_update()
-            )).scalar_one_or_none()
-            # Google-only accounts deliberately cannot acquire a local password here.
+            user = (
+                await db.execute(
+                    select(User)
+                    .where(func.lower(User.email) == email.lower())
+                    .with_for_update()
+                )
+            ).scalar_one_or_none()
+            # Google-only accounts intentionally cannot obtain a password through
+            # this route. The caller receives the same response in all cases.
             if user is not None and user.status == UserStatus.active and user.has_password:
                 await issue_password_reset(db, user)
                 await db.commit()
     except Exception as exc:
-        # Provider details, recipient data, raw tokens and passwords must not enter logs.
+        # No recipient, token, provider response, or exception text in logs.
         logger.warning("Password-reset delivery could not be completed (%s).", type(exc).__name__)
 
 
@@ -75,23 +86,38 @@ def invalid_reset_link() -> HTTPException:
 
 
 async def consume_password_reset(db: AsyncSession, token: str, new_password: str) -> User:
-    """Atomically consume a token, change the password, and revoke sessions."""
-    digest = token_digest(token)
-    user_id = (await db.execute(
-        select(PasswordResetToken.user_id).where(PasswordResetToken.token_hash == digest)
-    )).scalar_one_or_none()
+    """Atomically change password, consume token, and revoke refresh sessions.
+
+    Refresh sessions are revoked. Existing access JWTs also stop working because
+    authenticated requests check the associated session's revocation status.
+    """
+    hashed = token_digest(token)
+    # Preserve lock order with issuance: user first, then token. The first read
+    # is not a decision and avoids a deadlock with a concurrent resend.
+    user_id = (
+        await db.execute(select(PasswordResetToken.user_id).where(PasswordResetToken.token_hash == hashed))
+    ).scalar_one_or_none()
     if user_id is None:
         raise invalid_reset_link()
 
     user = await db.get(User, user_id, with_for_update=True, populate_existing=True)
-    row = (await db.execute(
-        select(PasswordResetToken).where(PasswordResetToken.token_hash == digest).with_for_update()
-    )).scalar_one_or_none()
+    row = (
+        await db.execute(
+            select(PasswordResetToken)
+            .where(PasswordResetToken.token_hash == hashed)
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
     now = datetime.now(timezone.utc)
     if (
-        user is None or row is None or row.user_id != user.id
-        or row.used_at is not None or row.revoked_at is not None or row.expires_at <= now
-        or user.status != UserStatus.active or not user.has_password
+        user is None
+        or row is None
+        or row.user_id != user.id
+        or row.used_at is not None
+        or row.revoked_at is not None
+        or row.expires_at <= now
+        or user.status != UserStatus.active
+        or not user.has_password
     ):
         raise invalid_reset_link()
 

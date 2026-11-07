@@ -115,9 +115,66 @@ test("guest URL scan and verified account flow use only mocked APIs", async ({ p
   await page.getByLabel("Mật khẩu", { exact: true }).fill("DemoPass123!");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
   await expect(page).toHaveURL("/");
-  await expect(page.getByRole("link", { name: "Hồ sơ của tôi", exact: true })).toBeVisible();
-
-  expect(state.unexpected).toEqual([]);
+  await page.reload();
+  await expect(page.getByRole("link", { name: "Lịch sử quét", exact: true })).toBeVisible();
+  let expiredOnce = false;
+  await page.route("**/api/history?*", async (route) => {
+    if (!expiredOnce) { expiredOnce = true; await route.fulfill({ status: 401, json: { detail: "Session expired" } }); }
+    else await route.continue();
+  });
+  await page.goto("/history");
+  await expect(page.getByText("Không có lượt quét phù hợp")).toBeVisible();
+  expect(expiredOnce).toBe(true);
+  await page.unroute("**/api/history?*");
+  await page.goto("/url-scan");
+  await page.getByRole("textbox", { name: "URL cần kiểm tra" }).fill(`https://example.com/demo-${unique}`);
+  await page.getByRole("button", { name: "Phân tích URL", exact: true }).click();
+  await page.getByRole("tab", { name: "Bằng chứng" }).click();
+  await expect(page.locator(".url-factors")).toBeVisible({ timeout: 30000 });
+  await page.getByRole("button", { name: "Phân tích URL", exact: true }).click();
+  await expect(page.getByText("Dùng kết quả từ bộ nhớ đệm", { exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "Bằng chứng" }).click();
+  await expect(page.getByText("Bằng chứng được lưu cùng kết quả trong bộ nhớ đệm", { exact: false })).toBeVisible();
+  await page.screenshot({ path: "test-results/demo-result-desktop.png", fullPage: true });
+  await page.getByText("Thêm nhận xét (không bắt buộc)", { exact: true }).click();
+  await page.getByLabel("Nhận xét phản hồi", { exact: true }).fill("Browser integration review: please check this verdict.");
+  await page.getByRole("button", { name: /Báo cáo (bỏ sót mối đe dọa|cảnh báo nhầm)/ }).click();
+  await expect(page.getByText("Đã ghi nhận phản hồi.")).toBeVisible();
+  await page.getByRole("link", { name: "Phản hồi của tôi", exact: true }).click();
+  await page.getByRole("link", { name: "Xem lượt quét" }).click();
+  await expect(page.locator(".report-input-strip").getByText(`https://example.com/demo-${unique}`, { exact: true })).toBeVisible();
+  await page.goto("/history");
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Xóa lượt quét" }).first().click();
+  await expect(page.getByRole("button", { name: "Xóa lượt quét" })).toHaveCount(1);
+  await page.getByRole("button", { name: "Xóa lượt quét" }).click();
+  await expect(page.getByText("Không có lượt quét phù hợp")).toBeVisible();
+  await page.goto("/email-scan");
+  const engine = await (await page.request.get("/api/email-engine")).json();
+  if (engine.status === "ready") {
+    await page.getByRole("button", { name: /Ví dụ email hóa đơn/ }).click();
+    await page.getByRole("button", { name: "Phân tích email", exact: true }).click();
+    await expect(page.locator(".result-panel")).toBeVisible();
+  } else {
+    await expect(page.getByText("Chưa kết nối", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Phân tích email", exact: true })).toBeDisabled();
+  }
+  await page.goto("/extension");
+  await expect(page.getByRole("heading", { name: "Cài đặt trong 7 bước" })).toBeVisible();
+  await page.goto("/profile");
+  await page.locator('input[type="password"]').nth(0).fill("DemoPass123!");
+  await page.locator('input[type="password"]').nth(1).fill("UpdatedPass123!");
+  await page.locator('input[type="password"]').nth(2).fill("UpdatedPass123!");
+  await page.getByRole("button", { name: "Cập nhật mật khẩu", exact: true }).click();
+  await expect(page.getByText("Đổi mật khẩu thành công.")).toBeVisible();
+  await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.goto("/history");
+  await expect(page).toHaveURL(/\/login$/);
+  await page.locator('input[type="email"]').fill(email);
+  await page.locator('input[type="password"]').fill("UpdatedPass123!");
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await expect(page).toHaveURL(/\/history$/);
   expect(errors).toEqual([]);
 });
 

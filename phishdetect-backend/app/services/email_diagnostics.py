@@ -1,4 +1,9 @@
-"""Read-only SMTP configuration check; never sends mail or exposes credentials."""
+"""Read-only email configuration check; never sends mail or prints credentials.
+
+Run inside the current app container:
+    python -B -m app.services.email_diagnostics
+This checks runtime settings rather than assuming the host .env is active.
+"""
 import json
 
 from app.core.config import settings
@@ -16,6 +21,7 @@ def email_configuration_status() -> dict:
         "smtp_username_configured": bool(settings.SMTP_USERNAME),
         "smtp_password_configured": bool(settings.SMTP_PASSWORD),
         "sender_configured": bool(settings.SMTP_FROM),
+        "local_18000_links": settings.VERIFICATION_WEB_ORIGIN.rstrip("/") == "http://127.0.0.1:18000",
         "smtp_acceptance": "not_tested",
         "provider_delivery": "not_tested",
         "gmail_inbox_receipt": "not_tested",

@@ -2,6 +2,7 @@ export type UserRole = "user" | "admin";
 export type UserStatus = "pending" | "active" | "locked" | "disabled";
 
 export interface User {
+  has_password?: boolean;
   id: string;
   email: string;
   username: string;

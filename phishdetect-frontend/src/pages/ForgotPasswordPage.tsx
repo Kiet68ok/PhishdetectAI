@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { AlertCircle, Clock3, KeyRound, MailCheck, Send } from "lucide-react";
-
 import { authApi } from "../api";
 import { authError } from "../api/auth-errors";
 import { AuthShell } from "../components/AuthShell";

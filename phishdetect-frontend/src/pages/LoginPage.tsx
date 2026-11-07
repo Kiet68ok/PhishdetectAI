@@ -1,12 +1,11 @@
-import { errorMessage } from "../api/errors";
-import axios from "axios";
+import { authError } from "../api/auth-errors";
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useLocation } from "react-router-dom";
 import { LogIn } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { AuthShell } from "../components/AuthShell";
 import { GoogleLoginButton } from "../components/GoogleAuth";
-import { safeInternalRedirect } from "../safe-internal-redirect";
+import "../auth.css";
 
 export function LoginPage() {
   const { login, user } = useAuth();
@@ -34,8 +33,7 @@ export function LoginPage() {
       // not the public marketing dashboard a guest/user starts on.
       navigate(destination || (loggedInUser.role === "admin" ? "/admin" : "/"), { replace: true });
     } catch (err: any) {
-      setError(errorMessage(err, "Đăng nhập không thành công. Hãy kiểm tra thông tin đăng nhập."));
-      setNeedsVerification(axios.isAxiosError(err) && err.response?.data?.detail === "Account is pending");
+      setError(authError(err, "Đăng nhập không thành công. Hãy kiểm tra thông tin đăng nhập.").message);
     } finally {
       setIsSubmitting(false);
     }
@@ -96,6 +94,7 @@ export function LoginPage() {
           Đăng ký
         </Link>
       </p>
+      <p className="text-sm text-ink-dim text-center mt-3"><Link to="/verification-pending" className="text-cyan hover:underline">Gửi lại email xác minh</Link></p>
     </AuthShell>
   );
 }

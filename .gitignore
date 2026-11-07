@@ -3,9 +3,14 @@
 **/.env
 .env.*
 **/.env.*
+!.env.*.example
+!**/.env.*.example
 !.env.example
 !**/.env.example
 .claude/
+.codex/
+.agents/
+.aws/
 
 # Thư viện & file build (cài/build lại được)
 node_modules/
@@ -15,6 +20,7 @@ __pycache__/
 .venv/
 venv/
 *.tsbuildinfo
+.pytest_cache/
 
 # Kết quả test
 test-results/
@@ -25,6 +31,14 @@ playwright-report/
 *.zip
 *.sql
 *.docx
+*.dump
+*.backup
+*.pem
+*.key
+backups/
+*.safetensors
+*.joblib
+*.parquet
 
 # Unchanged ATTT runtime copies and local ML environment (large artifacts).
 c3-service/vendor/

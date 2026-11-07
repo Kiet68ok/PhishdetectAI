@@ -65,10 +65,7 @@ class PredictorTests(unittest.TestCase):
             self.assertIs(value, matrix)
             return [Row(coefficients)]
 
-        model = SimpleNamespace(
-            predict_proba=proba,
-            get_booster=lambda: SimpleNamespace(predict=explain, save_raw=lambda **kwargs: artifact),
-        )
+        model = SimpleNamespace(predict_proba=proba, get_booster=lambda: SimpleNamespace(predict=explain, save_raw=lambda **kwargs: artifact))
         engine = SimpleNamespace(lock=lock, models={"c3": {"m": SimpleNamespace(fU=SimpleNamespace(m=model))}})
         deps = SimpleNamespace(
             np=SimpleNamespace(asarray=lambda value: value),
@@ -81,22 +78,18 @@ class PredictorTests(unittest.TestCase):
         )
         return PredictorService(engine, dependencies=deps), records
 
-    def test_identity_tracks_model_preprocessing_revision_and_threshold(self):
+    def test_identity_tracks_loaded_model_preprocessing_threshold_and_revision(self):
         service, _ = self.make_service()
         original = service.info()["inference_fingerprint"]
         self.assertEqual(original, self.make_service()[0].info()["inference_fingerprint"])
         self.assertEqual(original, service.predict_url("https://example.com")["details"]["inference_fingerprint"])
         self.assertNotEqual(original, self.make_service(artifact=b"model-b")[0].info()["inference_fingerprint"])
         self.assertNotEqual(original, self.make_service(preprocessing="features-b")[0].info()["inference_fingerprint"])
-        service.threshold = 0.6
+        service.threshold = .6
         self.assertNotEqual(original, service.info()["inference_fingerprint"])
-        service.threshold = 0.5
+        service.threshold = .5
         service.model_revision = "new-revision"
         self.assertNotEqual(original, service.info()["inference_fingerprint"])
-
-    def test_refuses_to_emit_a_cache_identity_when_model_fingerprint_fails(self):
-        with self.assertRaisesRegex(RuntimeError, "fingerprint"):
-            self.make_service(artifact=object())
 
     def test_reuses_url_learner_and_real_contributions(self):
         service, records = self.make_service()

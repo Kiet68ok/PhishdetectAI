@@ -1,14 +1,9 @@
 import type { User } from "../types";
 
-/**
- * Google-only accounts receive an internal, collision-resistant username.
- * Keep that implementation detail out of the header while retaining the
- * chosen username for password-based accounts.
- */
-export function userDisplayName(user: Pick<User, "email" | "username">): string {
-  const username = user.username.trim();
-  if (username && !username.startsWith("google_")) return username;
-
-  const emailLocalPart = user.email.trim().split("@", 1)[0];
-  return emailLocalPart || user.email;
+// Presentation only: never change the username or identity stored by the backend.
+export function userDisplayName(user: User): string {
+  if (user.has_password === false && /^google_[a-f0-9]{32}$/.test(user.username)) {
+    return user.email.split("@")[0] || "Tài khoản Google";
+  }
+  return user.username;
 }

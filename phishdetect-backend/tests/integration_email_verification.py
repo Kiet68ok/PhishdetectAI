@@ -16,10 +16,12 @@ import httpx
 from jose import jwt
 from sqlalchemy import select, text
 
-from auth_test_local import assert_isolated
-
-assert_isolated()
 from app.core.config import settings
+
+if (os.environ.get("ENV") != "auth-test" or "127.0.0.1:15432/phishdetect_auth_test" not in settings.DATABASE_URL
+        or settings.REDIS_URL != "redis://127.0.0.1:16379/0"
+        or settings.SMTP_HOST != "127.0.0.1" or settings.SMTP_PORT != 11025):
+    raise RuntimeError("Refusing integration tests outside the isolated auth-test stack")
 
 from app.core.database import AsyncSessionLocal, engine
 from app.core.security import hash_password
@@ -39,10 +41,7 @@ class EmailVerificationIntegration(unittest.IsolatedAsyncioTestCase):
         self.password = "FixtureEmail123!"
         self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app,
             client=("192.0.2." + str(int(uuid4().hex[:2], 16) % 250 + 1), 1234)), base_url="http://auth-test")
-        self.mail = httpx.AsyncClient(
-            base_url=os.getenv("AUTH_TEST_MAILPIT_HTTP", "http://127.0.0.1:18025"),
-            timeout=5,
-        )
+        self.mail = httpx.AsyncClient(base_url="http://127.0.0.1:18025", timeout=5)
         # No test should ever call C3 or other upstream endpoints.
         self.assertEqual(settings.C3_BASE_URL, "")
 
@@ -229,14 +228,9 @@ class EmailVerificationIntegration(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.client.get("/api/admin/stats", headers={"Authorization": "Bearer " + response.json()["access_token"]})).status_code, 200)
 
     async def test_migration_version_and_only_hash_storage(self):
-        from pathlib import Path
-        from alembic.config import Config
-        from alembic.script import ScriptDirectory
-
         async with AsyncSessionLocal() as db:
             revision = (await db.execute(text("SELECT version_num FROM alembic_version"))).scalar_one()
-            config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
-            self.assertEqual(revision, ScriptDirectory.from_config(config).get_current_head())
+            self.assertEqual(revision, "20261103_02")
             columns = (await db.execute(text("SELECT column_name FROM information_schema.columns WHERE table_name='email_verification_tokens'"))).scalars().all()
             self.assertIn("token_hash", columns)
             self.assertNotIn("token", columns)
@@ -253,13 +247,7 @@ class EmailVerificationIntegration(unittest.IsolatedAsyncioTestCase):
         def probe(conn):
             conn.exec_driver_sql(f'CREATE SCHEMA "{schema}"')
             conn.exec_driver_sql(f'SET LOCAL search_path TO "{schema}"')
-            Base.metadata.create_all(
-                conn,
-                tables=[
-                    t for t in Base.metadata.sorted_tables
-                    if t.name not in {'email_verification_tokens', 'auth_identities', 'password_reset_tokens'}
-                ],
-            )
+            Base.metadata.create_all(conn, tables=[t for t in Base.metadata.sorted_tables if t.name not in {'email_verification_tokens', 'auth_identities'}])
             conn.exec_driver_sql('ALTER TABLE users DROP COLUMN email_verified_via')
             conn.exec_driver_sql('ALTER TABLE users ALTER COLUMN password_hash SET NOT NULL')
             uid = uuid4()
@@ -268,28 +256,15 @@ class EmailVerificationIntegration(unittest.IsolatedAsyncioTestCase):
             conn.execute(text("INSERT INTO users (id,email,username,password_hash,role,status) VALUES (:id,'legacy@example.com','legacy','fixture-hash','admin','active')"), {'id': uid})
             conn.execute(text("INSERT INTO auth_sessions (id,user_id,refresh_token_hash,expires_at) VALUES (:id,:uid,:hash,now()+interval '1 day')"), {'id': sid, 'uid': uid, 'hash': 'a'*64})
             conn.execute(text("INSERT INTO scan_history (id,user_id,scan_type,source,input_data,input_hash,result_label,confidence_score,risk_level,detection_method,processing_time_ms) VALUES (:id,:uid,'url','web','synthetic preserved fixture',:hash,'safe',0.1,'low','ml',1)"), {'id': history_id, 'uid': uid, 'hash': 'b'*64})
-            legacy_user_columns = (
-                "id,email,username,password_hash,role,status,"
-                "email_verified_at,created_at,updated_at"
-            )
-
-            def legacy_rows(table):
-                if table == "users":
-                    statement = (
-                        "SELECT row_to_json(t)::text FROM "
-                        f"(SELECT {legacy_user_columns} FROM users ORDER BY id) t"
-                    )
-                else:
-                    statement = f"SELECT row_to_json(t)::text FROM {table} t ORDER BY id"
-                return conn.execute(text(statement)).scalars().all()
-
-            before = {t: legacy_rows(t) for t in ('users', 'auth_sessions', 'scan_history')}
+            before = {t: conn.execute(text(f'SELECT row_to_json(t)::text FROM {t} t ORDER BY id')).scalars().all()
+                      for t in ('users','auth_sessions','scan_history')}
             cfg = Config(str(Path(__file__).resolve().parents[1] / 'alembic.ini'))
             cfg.attributes['connection'] = conn
             command.upgrade(cfg, '20261103_01')
             command.downgrade(cfg, 'base')  # Only the empty token table is removed.
             command.upgrade(cfg, '20261103_01')
-            after = {t: legacy_rows(t) for t in before}
+            after = {t: conn.execute(text(f'SELECT row_to_json(t)::text FROM {t} t ORDER BY id')).scalars().all()
+                     for t in before}
             self.assertEqual(before, after)
             conn.execute(text("INSERT INTO email_verification_tokens (id,user_id,token_hash,expires_at) VALUES (:id,:uid,:hash,now()+interval '1 day')"),
                          {'id': uuid4(), 'uid': uid, 'hash': 'c'*64})

@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { AlertCircle, Check, KeyRound, ShieldCheck } from "lucide-react";
-
 import { authApi } from "../api";
 import { authError } from "../api/auth-errors";
 import { AuthPasswordField } from "../components/AuthPasswordField";
@@ -22,7 +21,8 @@ export function ResetPasswordPage() {
     const incoming = new URLSearchParams(location.hash.slice(1)).get("token");
     if (incoming) {
       setToken(incoming); setStatus("ready"); setError("");
-      // A URL fragment is not sent as HTTP Referer; remove it from history immediately.
+      // A fragment is not sent in HTTP/Referer. Remove it from visible history
+      // immediately and keep the credential only in this component's memory.
       window.history.replaceState(window.history.state, "", location.pathname);
     }
   }, [location.hash, location.pathname]);
@@ -38,10 +38,10 @@ export function ResetPasswordPage() {
     setError("");
     if (!PASSWORD_RULE.test(password) || new TextEncoder().encode(password).length > 72) {
       setError("Mật khẩu cần ít nhất 8 ký tự, gồm chữ hoa, chữ số và ký tự đặc biệt; tối đa 72 byte UTF-8.");
-      return;
+      setStatus("ready"); return;
     }
     if (password !== confirmPassword) {
-      setError("Mật khẩu xác nhận không khớp."); return;
+      setError("Mật khẩu xác nhận không khớp."); setStatus("ready"); return;
     }
     setStatus("loading");
     try {
@@ -59,18 +59,20 @@ export function ResetPasswordPage() {
     </div>
     <div className="auth-eyebrow">Bảo mật tài khoản</div>
     <h1>{completed ? "Đã đặt lại mật khẩu" : invalidLink ? "Liên kết đặt lại mật khẩu không hợp lệ" : "Đặt lại mật khẩu"}</h1>
-    <p className="auth-lead">{completed ? "Mật khẩu mới đã được lưu. Hãy đăng nhập lại bằng mật khẩu mới."
-      : invalidLink ? "Hãy mở liên kết trong email hoặc yêu cầu một liên kết mới."
-      : "Tạo mật khẩu mới cho tài khoản PhishDetect AI của bạn."}</p>
+    <p className="auth-lead">
+      {completed ? "Mật khẩu mới đã được lưu. Hãy đăng nhập lại bằng mật khẩu mới."
+        : invalidLink ? "Hãy mở liên kết trong email hoặc yêu cầu một liên kết mới."
+        : "Tạo mật khẩu mới cho tài khoản PhishDetect AI của bạn."}
+    </p>
     {(error || invalidLink) && <div role="alert" className="auth-notice error"><AlertCircle size={17} /><span>{error || "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn."}</span></div>}
     {completed && <div role="status" className="auth-notice"><ShieldCheck size={17} /><span>Mật khẩu mới đã được lưu thành công.</span></div>}
     {validToken && !completed && <form className="auth-form" onSubmit={submit} aria-busy={status === "loading"}>
-      <div><AuthPasswordField id="reset-password" label="Mật khẩu mới" autoComplete="new-password" required value={password}
-        disabled={status === "loading"} onChange={event => setPassword(event.target.value)} aria-describedby="reset-password-help" />
+      <div><AuthPasswordField id="reset-password" label="Mật khẩu mới" autoComplete="new-password" required
+        value={password} disabled={status === "loading"} onChange={event => setPassword(event.target.value)} aria-describedby="reset-password-help" />
         <p id="reset-password-help" className="auth-help">Ít nhất 8 ký tự, gồm chữ hoa, chữ số và ký tự đặc biệt. Tối đa 72 byte UTF-8.</p>
       </div>
-      <AuthPasswordField id="reset-password-confirm" label="Xác nhận mật khẩu mới" autoComplete="new-password" required value={confirmPassword}
-        disabled={status === "loading"} onChange={event => setConfirmPassword(event.target.value)} />
+      <AuthPasswordField id="reset-password-confirm" label="Xác nhận mật khẩu mới" autoComplete="new-password" required
+        value={confirmPassword} disabled={status === "loading"} onChange={event => setConfirmPassword(event.target.value)} />
       <button type="submit" className="btn-primary w-full" disabled={status === "loading"}>{status === "loading" ? "Đang lưu mật khẩu mới…" : "Lưu mật khẩu mới"}</button>
     </form>}
     <div className="auth-actions">

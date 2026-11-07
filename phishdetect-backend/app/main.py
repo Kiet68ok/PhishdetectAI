@@ -8,7 +8,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, or_
 from sqlalchemy.exc import OperationalError, InterfaceError, TimeoutError as DatabaseTimeout
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -42,10 +42,13 @@ async def _ensure_admin_account() -> None:
     if not (settings.ADMIN_EMAIL and settings.ADMIN_PASSWORD):
         return
     if not validate_password_strength(settings.ADMIN_PASSWORD):
-        logger.error("ADMIN_PASSWORD is too weak (8+ chars, uppercase, number, special char); admin not created.")
+        logger.error("Configured admin password does not meet password requirements; admin not created.")
         return
     async with AsyncSessionLocal() as db:
-        existing = await db.execute(select(User).where(func.lower(User.email) == settings.ADMIN_EMAIL.strip().lower()))
+        existing = await db.execute(select(User.id).where(or_(
+            func.lower(User.email) == settings.ADMIN_EMAIL.strip().lower(),
+            func.lower(User.username) == "admin"
+        )).limit(1))
         if existing.scalar_one_or_none() is not None:
             return
         db.add(User(
@@ -57,7 +60,7 @@ async def _ensure_admin_account() -> None:
             email_verified_at=datetime.now(timezone.utc),
         ))
         await db.commit()
-        logger.info("Created admin account %s", settings.ADMIN_EMAIL)
+        logger.info("Created the explicitly configured admin account.")
 
 
 @asynccontextmanager

@@ -3,15 +3,15 @@ services:
     image: postgres:16-alpine
     container_name: phishdetect-postgres
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-phishdetect}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in phishdetect-backend/.env}
-      POSTGRES_DB: ${POSTGRES_DB:-phishdetect}
+      POSTGRES_USER: phishdetect
+      POSTGRES_PASSWORD: phishdetect
+      POSTGRES_DB: phishdetect
     ports:
       - "5432:5432"
     volumes:
       - phishdetect_pg_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-phishdetect} -d ${POSTGRES_DB:-phishdetect}"]
+      test: ["CMD-SHELL", "pg_isready -U phishdetect"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -27,7 +27,9 @@ services:
       timeout: 5s
       retries: 5
 
-  # Local-only database viewer. Anyone who can reach this port can inspect and modify the database.
+  # Trình xem dữ liệu PostgreSQL qua web (giống MongoDB Compass / Mongo Express).
+  # Mở http://localhost:8081 — tự kết nối sẵn vào DB phishdetect, không cần đăng nhập.
+  # Chỉ dùng khi chạy local: ai mở được trang này là xem/sửa được toàn bộ DB.
   pgweb:
     image: sosedoff/pgweb:latest
     container_name: phishdetect-dbviewer
@@ -35,7 +37,8 @@ services:
       - /usr/bin/pgweb
       - --bind=0.0.0.0
       - --listen=8081
-      - --url=postgres://${POSTGRES_USER:-phishdetect}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in phishdetect-backend/.env}@postgres:5432/${POSTGRES_DB:-phishdetect}?sslmode=disable
+      # "postgres" là tên service ở trên (trong mạng Docker, container gọi nhau bằng tên service)
+      - --url=postgres://phishdetect:phishdetect@postgres:5432/phishdetect?sslmode=disable
     ports:
       - "127.0.0.1:8081:8081"
     depends_on:

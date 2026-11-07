@@ -108,10 +108,10 @@ test("registration validates blank names and multibyte password length before su
   let submissions = 0;
   await page.route("**/api/auth/register", route => { submissions++; return route.fulfill({ status: 201, json: {
     id: "register-fixture", email: "reviewer@example.com", username: "Reviewer", role: "user", status: "pending",
-    has_password: true, created_at: record.created_at, delivery_status: "sent", resend_after_seconds: 60,
+    has_password: true, delivery_status: "sent", resend_after_seconds: 60,
   } }); });
   await page.goto("/register");
-  await page.getByLabel("Email", { exact: true }).fill("reviewer@example.com");
+  await page.getByLabel("Địa chỉ email", { exact: true }).fill("reviewer@example.com");
   await page.getByLabel("Tên người dùng", { exact: true }).fill("   ");
   await page.getByLabel("Mật khẩu", { exact: true }).fill("Password1!");
   await page.getByLabel("Xác nhận mật khẩu", { exact: true }).fill("Password1!");
@@ -122,7 +122,7 @@ test("registration validates blank names and multibyte password length before su
   await page.getByLabel("Mật khẩu", { exact: true }).fill(longPassword);
   await page.getByLabel("Xác nhận mật khẩu", { exact: true }).fill(longPassword);
   await page.getByRole("button", { name: "Tạo tài khoản", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("Tối đa 72 byte UTF-8");
+  await expect(page.getByRole("alert")).toContainText(/tối đa 72 byte UTF-8/i);
   expect(submissions).toBe(0);
   await page.getByLabel("Mật khẩu", { exact: true }).fill("Password1!");
   await page.getByLabel("Xác nhận mật khẩu", { exact: true }).fill("Password1!");

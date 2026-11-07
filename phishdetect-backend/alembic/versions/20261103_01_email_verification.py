@@ -1,7 +1,7 @@
 """Add one-time verification tokens to the existing PhishDetect schema.
 
-This starts the versioned migration chain.  User verification metadata is
-additive and may already exist when the current ORM bootstraps a fresh schema.
+This starts the versioned migration chain; existing users, roles, timestamps,
+sessions, and scan records are intentionally not altered or backfilled.
 """
 from alembic import op
 import sqlalchemy as sa
@@ -14,14 +14,6 @@ depends_on = None
 
 
 def upgrade():
-    # The User ORM model in this foundation already supports password-less
-    # identities and records how an address was verified.  Make the existing
-    # legacy schema match that model before application code can query it.
-    # A fresh schema created by init_db already has email_verified_via.
-    op.alter_column("users", "password_hash", existing_type=sa.String(255), nullable=True)
-    user_columns = {column["name"] for column in sa.inspect(op.get_bind()).get_columns("users")}
-    if "email_verified_via" not in user_columns:
-        op.add_column("users", sa.Column("email_verified_via", sa.String(20), nullable=True))
     op.create_table("email_verification_tokens",
         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
         sa.Column("user_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
@@ -35,13 +27,10 @@ def upgrade():
 
 
 def downgrade():
-    # Only the empty token table can be removed automatically.  The nullable
-    # password column and verification metadata are additive user state; never
-    # make a downgrade destroy or invalidate that state.
+    # Only empty-table rollback is automatic. Never destroy issued credentials.
     if context_offline():
         raise RuntimeError("Downgrade requires an online empty-table check")
-    conn = op.get_bind()
-    if conn.execute(sa.text("SELECT EXISTS (SELECT 1 FROM email_verification_tokens)")).scalar():
+    if op.get_bind().execute(sa.text("SELECT EXISTS (SELECT 1 FROM email_verification_tokens)")).scalar():
         raise RuntimeError("Token records exist; archive/rollback requires explicit operator review")
     op.drop_index("ix_email_verification_user_id", table_name="email_verification_tokens")
     op.drop_table("email_verification_tokens")

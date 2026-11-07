@@ -1,0 +1,145 @@
+# Standalone FUTURE server stack. Do not combine with compose.yaml.
+# docker compose --env-file .env.production -f compose.production.yaml config --quiet
+name: phishdetect-production
+
+x-logging: &bounded-logs
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  proxy:
+    image: ${CADDY_IMAGE:-caddy:2-alpine}
+    restart: unless-stopped
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?Set APP_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - type: bind
+        source: ./deploy/Caddyfile
+        target: /etc/caddy/Caddyfile
+        read_only: true
+        bind:
+          create_host_path: false
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [edge]
+    depends_on:
+      app:
+        condition: service_healthy
+    logging: *bounded-logs
+
+  app:
+    image: ${APP_IMAGE:?Set APP_IMAGE to an approved release}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    init: true
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      ENV: production
+      DATABASE_URL: postgresql+asyncpg://phishdetect:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/phishdetect
+      REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD}@redis:6379/0
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY}
+      C3_API_KEY: ${C3_API_KEY:?Set C3_API_KEY}
+      EMAIL_PROVIDER: c3
+      URL_PROVIDER: c3_url
+      C3_BASE_URL: http://c3:8001
+      C3_MODEL: c3-ft
+      C3_MODEL_REVISION: seed0-v2
+      FRONTEND_DIST: /app/frontend_dist
+      CORS_ORIGINS: ${CORS_ORIGINS:?Set the approved HTTPS origin}
+      TRUST_PROXY_HEADERS: "true"
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      PHISHTANK_ENABLED: ${PHISHTANK_ENABLED:-false}
+      PHISHTANK_API_KEY: ${PHISHTANK_API_KEY:-}
+    networks: [edge, private]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      c3:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging: *bounded-logs
+
+  c3:
+    image: ${C3_IMAGE:?Set C3_IMAGE to an approved wrapper release}
+    build:
+      context: ./c3-service
+    restart: unless-stopped
+    init: true
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      C3_THREADS: "4"
+      OMP_NUM_THREADS: "4"
+      C3_MODEL_REVISION: seed0-v2
+      C3_API_KEY: ${C3_API_KEY:?Set C3_API_KEY}
+    volumes:
+      - type: bind
+        source: ${C3_VENDOR_PATH:?Set the absolute server vendor path}
+        target: /opt/c3/vendor
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [private]
+    mem_limit: 4g
+    cpus: 4
+    # Use the existing Dockerfile healthcheck and its single model worker.
+    logging: *bounded-logs
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: phishdetect
+      POSTGRES_DB: phishdetect
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks: [private]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U phishdetect -d phishdetect"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging: *bounded-logs
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\" --maxmemory 256mb --maxmemory-policy noeviction"]
+    volumes:
+      - redis_data:/data
+    networks: [private]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging: *bounded-logs
+
+networks:
+  edge:
+  private:
+    internal: true
+
+volumes:
+  postgres_data:
+  redis_data:
+  caddy_data:
+  caddy_config:
