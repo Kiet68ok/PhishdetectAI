@@ -37,5 +37,5 @@ jobs:
             echo "C3_API_KEY=${{ secrets.C3_API_KEY }}" >> .env
 
             # Khởi động lại hệ thống Docker Compose với file production
-            docker compose -f compose.production.yaml down -v
-            docker compose -f compose.production.yaml up -d --build
+            docker-compose -f compose.production.yaml down -v
+            docker-compose -f compose.production.yaml up -d --build
