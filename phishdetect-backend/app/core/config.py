@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_HOURS: int = 24
 
-    GOOGLE_OAUTH_ENABLED: bool = False
+    GOOGLE_OAUTH_ENABLED: bool = True
     GOOGLE_CLIENT_ID: str = ""
     GOOGLE_CLIENT_SECRET: str = ""
     GOOGLE_REDIRECT_URI: str = ""

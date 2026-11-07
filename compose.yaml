@@ -76,7 +76,7 @@ services:
       DATABASE_URL: postgresql://phishdetect:phishdetect@postgres:5432/phishdetect
       REDIS_URL: redis://redis:6379/0
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-secret-change-me}
-      ENV: demo
+      ENV: production
       EMAIL_PROVIDER: c3
       URL_PROVIDER: c3_url
       C3_BASE_URL: http://c3:8001
