@@ -8,7 +8,7 @@ Clone repository, dùng Docker Engine/Compose v2 hoặc Docker Desktop và chu�
 
 Trên clone mới, sao chép `.env.local.example` thành `.env` **chỉ khi `.env` chưa tồn tại**, rồi thay các placeholder DB/JWT bằng giá trị riêng; admin/C3 key là tùy chọn cho demo local. Không ghi đè `.env` hoặc đổi mật khẩu của database đang có dữ liệu. Môi trường dev có mẫu riêng tại `phishdetect-backend/.env.example`.
 
-Mở Docker Desktop, tại thư mục này chạy:
+Mở Docker Desktop, tại thư mục này chạy: 
 
 ```powershell
 docker compose up --build -d
