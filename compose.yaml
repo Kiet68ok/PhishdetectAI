@@ -104,8 +104,8 @@ services:
       # Keep disabled unless credentials are supplied through the ignored root
       # .env and Google Cloud also allows the 18000 callback URI.
       GOOGLE_OAUTH_ENABLED: ${GOOGLE_OAUTH_ENABLED:-true}
-      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
-      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-689170061108-2dabf416a3g3t7te895mbk81cu032pt5.apps.googleusercontent.com}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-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}
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://127.0.0.1:18000/api/auth/google/callback}
     depends_on:
       postgres:
