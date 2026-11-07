@@ -41,7 +41,6 @@ backups/
 *.parquet
 
 # Unchanged ATTT runtime copies and local ML environment (large artifacts).
-c3-service/vendor/
 c3-service/.venv/
 c3-service/runtime-reports/
 c3-service/vendor-manifest.json

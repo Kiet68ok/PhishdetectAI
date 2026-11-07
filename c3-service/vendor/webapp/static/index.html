@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C3-Phish Verifier</title>
+<style>
+:root{--bg:#f7f7f5;--card:#fff;--ink:#1b1b1a;--muted:#6b6a66;--line:#e2e1dc;--acc:#2a62c9;
+  --ok:#1f8a5b;--warn:#c98a00;--bad:#c4372f;--okbg:#e6f4ec;--warnbg:#fbf2dc;--badbg:#fbe7e5}
+@media (prefers-color-scheme:dark){:root{--bg:#141413;--card:#1d1d1c;--ink:#ecebe7;--muted:#9a9993;--line:#33332f;
+  --acc:#6f9cf0;--okbg:#17301f;--warnbg:#33290f;--badbg:#3a1b19}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{padding:20px 16px 0;max-width:1080px;margin:auto}
+h1{font-size:22px;margin:0 0 4px} .sub{color:var(--muted);margin:0 0 14px}
+nav{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+nav button{border:0;background:none;padding:9px 14px;color:var(--muted);cursor:pointer;font:inherit;border-bottom:2px solid transparent}
+nav button.on{color:var(--ink);border-bottom-color:var(--acc);font-weight:600}
+main{max-width:1080px;margin:auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+.row{display:flex;gap:14px;flex-wrap:wrap}.row>*{flex:1 1 320px;min-width:0}
+label{display:block;font-size:13px;color:var(--muted);margin:8px 0 4px}
+input[type=text],textarea,select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font:inherit}
+textarea{min-height:170px;font-family:ui-monospace,Menlo,monospace;font-size:13px}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:7px;padding:8px 16px;font:inherit;cursor:pointer;margin-top:10px}
+.btn.ghost{background:none;color:var(--acc);border:1px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:wait}
+.badge{display:inline-block;padding:4px 12px;border-radius:999px;font-weight:700;font-size:16px}
+.z0{background:var(--okbg);color:var(--ok)}.z1{background:var(--warnbg);color:var(--warn)}.z2{background:var(--badbg);color:var(--bad)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:14px}.kv b{font-weight:500;color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}th{color:var(--muted);font-weight:500}
+.scroll{overflow-x:auto}
+.bar{display:flex;align-items:center;gap:8px;font-size:13px;margin:3px 0}.bar span:first-child{width:120px;color:var(--muted)}
+.track{flex:1;height:10px;position:relative;background:var(--bg);border-radius:5px}
+.fill{position:absolute;top:0;height:10px;border-radius:5px}
+.pos{background:var(--bad)}.neg{background:var(--ok)}.mid{position:absolute;left:50%;top:-2px;width:1px;height:14px;background:var(--muted)}
+.chip{display:inline-block;padding:2px 8px;margin:2px;border-radius:6px;font-size:12.5px;border:1px solid var(--line)}
+.chip.p{border-color:var(--bad);color:var(--bad)}.chip.n{border-color:var(--ok);color:var(--ok)}
+.ok{color:var(--ok);font-weight:600}.no{color:var(--bad);font-weight:600}.muted{color:var(--muted);font-size:13px}
+.err{color:var(--bad);white-space:pre-wrap}
+code{font-size:12.5px}
+</style>
+</head>
+<body>
+<header>
+  <h1>C3-Phish Verifier</h1>
+  <p class="sub">Kiểm chứng mô hình phát hiện email độc hại có kiểm soát tỷ lệ báo động nhầm (conformal) và cascade được chứng nhận (Learn-then-Test).</p>
+  <nav id="tabs">
+    <button data-t="check" class="on">Kiểm tra email</button>
+    <button data-t="batch">Đánh giá theo lô</button>
+    <button data-t="repro">Tái lập kết quả bài báo</button>
+    <button data-t="recal">Hiệu chỉnh ngưỡng</button>
+    <button data-t="info">Thông tin mô hình</button>
+  </nav>
+</header>
+<main>
+  <div class="card" style="padding:10px 16px">
+    <label style="margin:0 0 4px">Mô hình</label>
+    <select id="model" style="max-width:420px">
+      <option value="c3-ft">C3-FT-Casc: DistilBERT fine-tune ở tầng 2 (mặc định)</option>
+      <option value="c3">C3-Casc: DistilBERT đóng băng ở tầng 2</option>
+    </select>
+  </div>
+
+  <section id="t-check">
+    <div class="row">
+      <div class="card">
+        <label>Dán email thô (RFC 822, gồm header) <span class="muted">hoặc để trống và điền các trường bên dưới</span></label>
+        <textarea id="raw" placeholder="From: ...&#10;Subject: ...&#10;&#10;nội dung"></textarea>
+        <label>Hoặc tải tệp .eml</label><input type="file" id="eml" accept=".eml,message/rfc822">
+        <label>Người gửi</label><input type="text" id="sender" placeholder="service@example.com">
+        <label>Tiêu đề</label><input type="text" id="subject">
+        <label>Nội dung</label><textarea id="body" style="min-height:110px"></textarea>
+        <button class="btn" id="go">Phân tích</button>
+        <button class="btn ghost" data-demo="0">Mẫu: giả mạo PayPal</button>
+        <button class="btn ghost" data-demo="1">Mẫu: thư công việc</button>
+        <button class="btn ghost" data-demo="2">Mẫu: lừa đảo không URL</button>
+      </div>
+      <div class="card" id="res"><p class="muted">Kết quả sẽ hiển thị ở đây.</p></div>
+    </div>
+  </section>
+
+  <section id="t-batch" hidden>
+    <div class="card">
+      <p>Tải CSV có cột <code>body</code> (hoặc <code>text</code>), tùy chọn <code>subject</code>, <code>sender</code> và <code>label</code> (1 = độc hại, 0 = hợp lệ). Nếu có nhãn, ứng dụng tính recall, FPR và MCC ở hai điểm vận hành α = 1% và α = 0,1%.</p>
+      <input type="file" id="csv" accept=".csv"> <button class="btn" id="goBatch">Đánh giá</button>
+      <div id="batchOut"></div>
+    </div>
+  </section>
+
+  <section id="t-repro" hidden>
+    <div class="card">
+      <p>Tính lại các chỉ số của Bảng IV (tác vụ main) và Bảng VI (tác vụ verified) từ dự đoán từng email trên tập test của 5 seed. Cột "Khớp" so với giá trị in trong bản thảo, có cho phép sai khác do làm tròn.</p>
+      <button class="btn" data-task="main">Tái lập Bảng IV (main)</button>
+      <button class="btn" data-task="verified">Tái lập Bảng VI (verified)</button>
+      <div id="reproOut"></div>
+    </div>
+  </section>
+
+  <section id="t-recal" hidden>
+    <div class="card">
+      <p>Khi triển khai ở môi trường mới, ngưỡng gốc có thể vượt FPR mục tiêu (trong bài: 2,8–11,6% khi đổi nguồn). Tải CSV gồm <b>email hợp lệ gần đây</b> của tổ chức (cột <code>body</code>, tùy chọn <code>subject</code>; nếu có <code>label</code> chỉ dùng dòng nhãn 0). Cần ít nhất 99 email cho α = 1% và 999 email cho α = 0,1%. Mô hình không được huấn luyện lại; ngưỡng mới chỉ lưu trong bộ nhớ của tiến trình.</p>
+      <input type="file" id="recalCsv" accept=".csv"> <button class="btn" id="goRecal">Hiệu chỉnh</button>
+      <button class="btn ghost" id="reset">Khôi phục ngưỡng gốc</button>
+      <div id="recalOut"></div>
+    </div>
+  </section>
+
+  <section id="t-info" hidden><div class="card" id="infoOut">Đang tải…</div></section>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const fmt = (x, d=4) => x === null || x === undefined || Number.isNaN(x) ? "–" : Number(x).toFixed(d);
+const pct = (x, d=2) => x === null || x === undefined ? "–" : (100*x).toFixed(d) + "%";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const headers = () => { const k = localStorage.getItem("c3key"); return k ? {"X-API-Key": k} : {}; };
+
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll("main section").forEach(s => s.hidden = s.id !== "t-" + b.dataset.t);
+  if (b.dataset.t === "info") loadInfo();
+});
+
+async function call(url, opt={}) {
+  opt.headers = Object.assign(headers(), opt.headers || {});
+  const r = await fetch(url, opt);
+  const j = await r.json().catch(() => ({detail: r.statusText}));
+  if (!r.ok) throw new Error(j.detail || r.statusText);
+  return j;
+}
+
+const DEMO = [
+ {raw: `From: "PayPal Security" <service@paypa1-secure.xyz>\nTo: user@example.com\nSubject: Your account has been limited\nContent-Type: text/html\n\n<html><body>Dear customer, we noticed unusual activity. Please <a href="http://192.168.10.5/paypal/login.php?verify=1">www.paypal.com</a> to verify your account within 24 hours or it will be suspended.</body></html>`},
+ {raw: `From: Alice <alice@university.edu>\nTo: bob@university.edu\nSubject: Re: meeting notes\n\nHi Bob,\nThanks for the notes from yesterday. I will send the revised draft of chapter 3 on Friday.\nBest, Alice`},
+ {sender: "director.finance@gmail.com", subject: "Urgent wire transfer needed today",
+  body: "Hello, I am in a meeting and cannot talk. I need you to process an urgent wire transfer of 48,500 USD to a new supplier before 3pm today. Reply to this email and I will send the beneficiary details. Keep this confidential until the deal is announced."}];
+document.querySelectorAll("[data-demo]").forEach(b => b.onclick = () => {
+  const d = DEMO[+b.dataset.demo]; $("#raw").value = d.raw || ""; $("#sender").value = d.sender || "";
+  $("#subject").value = d.subject || ""; $("#body").value = d.body || ""; $("#eml").value = "";
+});
+
+function bar(name, v, scale) {
+  const w = Math.min(50, 50 * Math.abs(v) / scale), cls = v >= 0 ? "pos" : "neg";
+  const left = v >= 0 ? 50 : 50 - w;
+  return `<div class="bar"><span>${name}</span><div class="track"><div class="mid"></div><div class="fill ${cls}" style="left:${left}%;width:${w}%"></div></div><span style="width:52px;text-align:right">${fmt(v,2)}</span></div>`;
+}
+
+function renderResult(j) {
+  const r = j.result, m = j.meta, e = r.explain || {};
+  const ch = e.channels || {};
+  const scale = Math.max(1, ...Object.values(ch).map(Math.abs));
+  const names = {URL: "URL", Header: "Header", Text: "Văn bản", BodyStructure: "Cấu trúc body"};
+  let h = `<span class="badge z${r.zone}">${r.label}</span>
+  <p class="muted">${esc(j.parsed.subject || "(không có tiêu đề)")}</p>
+  <div class="kv">
+    <b>Điểm cuối</b><span>${fmt(r.score)}</span>
+    <b>Tầng 1 / tầng 2</b><span>${fmt(r.p_stage1)} / ${fmt(r.p_stage2)}</span>
+    <b>Quyết định bởi</b><span>${r.decided_by}</span>
+    <b>Gắn cờ ở α = 1%</b><span>${r.flag_alpha_1pct ? "có" : "không"}</span>
+    <b>Cách ly ở α = 0,1%</b><span>${r["flag_alpha_0.1pct"] ? "có" : "không"}</span>
+    <b>Kênh có sẵn</b><span>URL: ${r.has_url ? r.n_urls : "không"} · Header: ${r.has_header ? "có" : "không"}</span>
+    <b>Thời gian</b><span>${fmt(m.ms_total,1)} ms (tầng 1: ${fmt(m.ms_stage1,1)} ms)</span>
+  </div>`;
+  if (e.channels) {
+    h += `<h3 style="font-size:15px;margin:16px 0 6px">Đóng góp theo kênh vào log-odds tầng 1</h3>` +
+      Object.entries(ch).map(([k, v]) => bar(names[k] || k, v, scale)).join("") +
+      `<p class="muted">Đỏ: đẩy về phía độc hại · xanh: đẩy về phía hợp lệ.</p>`;
+    h += `<h3 style="font-size:15px;margin:12px 0 6px">Cụm từ ảnh hưởng nhất (kênh văn bản)</h3>` +
+      (e.text_terms.length ? e.text_terms.map(t => `<span class="chip ${t.weight > 0 ? "p" : "n"}">${esc(t.term)} ${fmt(t.weight,2)}</span>`).join("") : `<span class="muted">không có</span>`);
+    if (e.url_factors) h += `<h3 style="font-size:15px;margin:12px 0 6px">Yếu tố URL (TreeSHAP)</h3>` +
+      e.url_factors.map(t => `<span class="chip ${t.contrib > 0 ? "p" : "n"}">${esc(t.feature)} ${fmt(t.contrib,2)}</span>`).join("") +
+      `<p class="muted">${e.urls.map(esc).join("<br>")}</p>`;
+  }
+  $("#res").innerHTML = h;
+}
+
+$("#go").onclick = async () => {
+  const b = $("#go"); b.disabled = true; $("#res").innerHTML = "Đang phân tích…";
+  try {
+    const model = $("#model").value; let j;
+    if ($("#eml").files[0]) {
+      const f = new FormData(); f.append("file", $("#eml").files[0]); f.append("model", model); f.append("explain", "true");
+      j = await call("/api/predict-eml", {method: "POST", body: f});
+    } else {
+      const body = {model, explain: true};
+      if ($("#raw").value.trim()) body.raw = $("#raw").value;
+      else Object.assign(body, {sender: $("#sender").value, subject: $("#subject").value, body: $("#body").value});
+      j = await call("/api/predict", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    }
+    renderResult(j);
+  } catch (e) { $("#res").innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+  b.disabled = false;
+};
+
+$("#goBatch").onclick = async () => {
+  if (!$("#csv").files[0]) return;
+  const b = $("#goBatch"); b.disabled = true; $("#batchOut").innerHTML = "<p>Đang xử lý…</p>";
+  try {
+    const f = new FormData(); f.append("file", $("#csv").files[0]); f.append("model", $("#model").value);
+    const j = await call("/api/evaluate", {method: "POST", body: f});
+    let h = `<p>${j.meta.n} email · ${j.meta.n_stage2} cần tầng 2 · ${fmt(j.meta.ms_per_email,1)} ms/email · ` +
+      Object.entries(j.zone_counts).map(([k, v]) => `${k}: ${v}`).join(" · ") + `</p>`;
+    if (j.metrics) {
+      h += `<p class="muted">${j.n_labeled} email có nhãn (${j.n_pos} độc hại, ${j.n_neg} hợp lệ)</p><div class="scroll"><table><tr><th>Điểm vận hành</th><th>Recall</th><th>FPR</th><th>FP</th><th>FN</th><th>MCC</th></tr>` +
+        Object.entries(j.metrics).map(([k, v]) => `<tr><td>${k}</td><td>${fmt(v.recall)}</td><td>${pct(v.fpr)}</td><td>${v.fp}</td><td>${v.fn}</td><td>${fmt(v.mcc)}</td></tr>`).join("") + `</table></div>`;
+    }
+    const url = URL.createObjectURL(new Blob([j.predictions_csv], {type: "text/csv"}));
+    h += `<a class="btn ghost" style="display:inline-block;text-decoration:none" href="${url}" download="c3phish_predictions.csv">Tải dự đoán (CSV)</a>`;
+    $("#batchOut").innerHTML = h;
+  } catch (e) { $("#batchOut").innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+  b.disabled = false;
+};
+
+document.querySelectorAll("[data-task]").forEach(b => b.onclick = async () => {
+  $("#reproOut").innerHTML = "<p>Đang tính…</p>";
+  try {
+    const j = await call("/api/reproduce?task=" + b.dataset.task);
+    if (j.error) throw new Error(j.error);
+    const cell = (v, d, p) => `${p ? pct(v.mean) : fmt(v.mean, d)}<span class="muted"> ± ${p ? pct(v.sd) : fmt(v.sd, d)}</span>`;
+    const rep = (v, p) => v.reported === null ? "–" : (p ? pct(v.reported) : fmt(v.reported, 3));
+    let h = `<p>${j.n_seeds} seed · tác vụ <b>${j.task}</b></p><div class="scroll"><table><tr><th>Mô hình</th><th>MCC</th><th>(bài)</th><th>Recall@1%</th><th>(bài)</th><th>FPR@1%</th><th>(bài)</th><th>Recall@0,1%</th><th>(bài)</th><th>Khớp</th></tr>`;
+    for (const r of j.rows) h += `<tr><td>${esc(r.model)}</td><td>${cell(r.mcc,4)}</td><td>${rep(r.mcc)}</td><td>${cell(r["recall@1%"],4)}</td><td>${rep(r["recall@1%"])}</td><td>${cell(r["fpr@1%"],0,1)}</td><td>${rep(r["fpr@1%"],1)}</td><td>${r["recall@0.1%"].mean === null ? "–" : cell(r["recall@0.1%"],4)}</td><td>${rep(r["recall@0.1%"])}</td><td class="${r.all_match ? "ok" : "no"}">${r.all_match ? "✓" : "✗"}</td></tr>`;
+    h += `</table></div><details style="margin-top:10px"><summary class="muted">SHA-256 của tệp dự đoán</summary><pre style="font-size:12px;white-space:pre-wrap">${j.files.map(f => f.sha256 + "  " + f.name).join("\n")}</pre></details>`;
+    $("#reproOut").innerHTML = h;
+  } catch (e) { $("#reproOut").innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+});
+
+$("#goRecal").onclick = async () => {
+  if (!$("#recalCsv").files[0]) return;
+  const b = $("#goRecal"); b.disabled = true; $("#recalOut").innerHTML = "<p>Đang tính ngưỡng…</p>";
+  try {
+    const f = new FormData(); f.append("file", $("#recalCsv").files[0]); f.append("model", $("#model").value);
+    const j = await call("/api/recalibrate", {method: "POST", body: f});
+    const row = (s, a) => `<tr><td>${s} · α=${a === "0.01" ? "1%" : "0,1%"}</td><td>${fmt(j.old[s][a])}</td><td>${fmt(j.new[s][a])}</td></tr>`;
+    $("#recalOut").innerHTML = `<p>${j.n_legit} email hợp lệ. Với ngưỡng gốc, ${pct(j.flag_rate_old_1pct)} số email này bị gắn cờ ở α = 1%.</p>
+      <table><tr><th>Ngưỡng</th><th>Gốc</th><th>Mới</th></tr>${row("p1","0.01")}${row("p2","0.01")}${row("p1","0.001")}${row("p2","0.001")}</table>
+      <p class="muted">${esc(j.note)} Ngưỡng bằng ∞ nghĩa là không đủ email hợp lệ cho mức α đó.</p>`;
+  } catch (e) { $("#recalOut").innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+  b.disabled = false;
+};
+$("#reset").onclick = async () => {
+  const f = new FormData(); f.append("model", $("#model").value);
+  try { await call("/api/reset", {method: "POST", body: f}); $("#recalOut").innerHTML = "<p>Đã khôi phục ngưỡng gốc.</p>"; }
+  catch (e) { $("#recalOut").innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+};
+
+async function loadInfo() {
+  try {
+    const j = await call("/api/info");
+    let h = `<p>${esc(j.policy)}</p>`;
+    for (const [k, v] of Object.entries(j.models)) {
+      h += `<h3 style="font-size:15px">${esc(v.label)}</h3><div class="kv">
+        <b>τ (α=1%)</b><span>${JSON.stringify(v.tau["0.01"])}</span>
+        <b>τ (α=0,1%)</b><span>${v.tau["0.001"] ? JSON.stringify(v.tau["0.001"]) : "không chứng nhận → luôn dùng mô hình đầy đủ"}</span>
+        <b>Ngưỡng p1</b><span>α=1%: ${fmt(v.thresholds.p1["0.01"])} · α=0,1%: ${fmt(v.thresholds.p1["0.001"])}</span>
+        <b>Ngưỡng p2</b><span>α=1%: ${fmt(v.thresholds.p2["0.01"])} · α=0,1%: ${fmt(v.thresholds.p2["0.001"])}</span>
+        <b>Hiệu chỉnh lại</b><span>${v.recalibrated ? `${v.recalibrated.n_legit} email, ${v.recalibrated.time}` : "chưa (ngưỡng gốc từ tập cal)"}</span></div>`;
+    }
+    h += `<p class="muted">${Object.entries(j.versions).map(([k, v]) => `${k} ${v}`).join(" · ")}</p>`;
+    h += `<label>API key (nếu máy chủ yêu cầu)</label><input type="text" id="key" value="${esc(localStorage.getItem("c3key") || "")}" style="max-width:320px">
+      <button class="btn ghost" onclick="localStorage.setItem('c3key', document.getElementById('key').value)">Lưu</button>`;
+    $("#infoOut").innerHTML = h;
+  } catch (e) { $("#infoOut").innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+</script>
+</body>
+</html>
