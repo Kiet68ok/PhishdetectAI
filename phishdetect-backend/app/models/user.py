@@ -30,7 +30,7 @@ class User(Base):
     __table_args__ = (
         # BR: email/username unique without case sensitivity
         Index("ix_users_email_lower", func.lower(email), unique=True),
-        Index("ix_users_username_lower", func.lower(username), unique=False),
+        Index("ix_users_username_lower", func.lower(username), unique=True),
     )
 
     @property

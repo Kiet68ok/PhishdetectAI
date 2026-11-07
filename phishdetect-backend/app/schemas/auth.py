@@ -1,5 +1,6 @@
 from datetime import datetime
 from uuid import UUID
+from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
@@ -7,8 +8,17 @@ from app.core.security import validate_password_strength
 from app.models.enums import UserRole, UserStatus
 
 
-class RegisterRequest(BaseModel):
+class EmailRequest(BaseModel):
     email: EmailStr
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        # Match the existing lower(email) uniqueness rule; preserve dots and + tags.
+        return value.strip().lower()
+
+
+class RegisterRequest(EmailRequest):
     # Cột users.username là String(50) → giới hạn 50 ở đây luôn, nếu không DB báo lỗi 500.
     username: str = Field(min_length=1, max_length=50)
     password: str
@@ -45,8 +55,7 @@ class RegisterRequest(BaseModel):
         return v
 
 
-class LoginRequest(BaseModel):
-    email: EmailStr
+class LoginRequest(EmailRequest):
     password: str
 
 
@@ -103,10 +112,54 @@ class UserOut(BaseModel):
     role: UserRole
     status: UserStatus
     created_at: datetime
+    has_password: bool = True
 
     model_config = {"from_attributes": True}
 
 
 class RegistrationOut(UserOut):
-    # Local demo only; never expose verification tokens in production.
-    demo_verification_token: str | None = None
+    delivery_status: Literal["sent", "failed"]
+    resend_after_seconds: int
+
+
+class VerifyEmailRequest(BaseModel):
+    token: str = Field(min_length=43, max_length=43, pattern=r"^[A-Za-z0-9_-]{43}$")
+
+
+class VerificationMessage(BaseModel):
+    message: str
+    resend_after_seconds: int = 0
+
+
+class ForgotPasswordRequest(EmailRequest):
+    """An email-only request whose response must not reveal account state."""
+
+
+class ForgotPasswordMessage(BaseModel):
+    message: str
+    retry_after_seconds: int = 0
+
+
+class ResetPasswordRequest(BaseModel):
+    # tokens are generated with secrets.token_urlsafe(32): exactly 43 URL-safe
+    # characters. Keeping them out of query strings prevents referrer leakage.
+    token: str = Field(min_length=43, max_length=43, pattern=r"^[A-Za-z0-9_-]{43}$")
+    new_password: str
+    confirm_password: str
+
+    @field_validator("new_password")
+    @classmethod
+    def password_strength(cls, value: str) -> str:
+        if not validate_password_strength(value):
+            raise ValueError(
+                "Password must be at least 8 characters and include an uppercase "
+                "letter, a number, and a special character; maximum 72 UTF-8 bytes."
+            )
+        return value
+
+    @field_validator("confirm_password")
+    @classmethod
+    def passwords_match(cls, value: str, info):
+        if "new_password" in info.data and value != info.data["new_password"]:
+            raise ValueError("Passwords do not match")
+        return value

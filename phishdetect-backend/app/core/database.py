@@ -2,7 +2,7 @@ from collections.abc import AsyncGenerator
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
-from sqlalchemy import text
+from sqlalchemy import MetaData, text
 
 from app.core.config import settings
 
@@ -39,7 +39,20 @@ async def init_db() -> None:
     )
 
     async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+        # The email verification table requires an explicitly approved Alembic migration.
+        # Importing the auth router must never silently migrate an existing database.
+        def create_legacy_tables(sync):
+            legacy = MetaData()
+            for table in Base.metadata.sorted_tables:
+                if table.name not in {"email_verification_tokens", "auth_identities"}:
+                    table.to_metadata(legacy)
+            # A fresh installation starts at the legacy shape; only Alembic may add auth schema.
+            users = legacy.tables["users"]
+            if "email_verified_via" in users.c:
+                users._columns.remove(users.c.email_verified_via)
+            users.c.password_hash.nullable = False
+            legacy.create_all(sync)
+        await conn.run_sync(create_legacy_tables)
     # Additive, idempotent upgrade for existing PostgreSQL installations.
     # Commit the enum addition before any request can use the new value.
     async with engine.begin() as conn:

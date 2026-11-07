@@ -1,0 +1,34 @@
+# Standalone isolated test services. Never combine with compose.yaml.
+name: phishdetect-auth-test
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: auth_test
+      POSTGRES_PASSWORD: auth-test-local-only
+      POSTGRES_DB: phishdetect_auth_test
+    ports: ["127.0.0.1:15432:5432"]
+    volumes: ["auth_test_pg:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U auth_test -d phishdetect_auth_test"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:16379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  mailpit:
+    image: ghcr.io/axllent/mailpit@sha256:9b3a463be15354c0f0eba91697d80e3e0d8a5623ef0e627cacc836bc17fd5231
+    ports: ["127.0.0.1:11025:1025", "127.0.0.1:18025:8025"]
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: "2000"
+    volumes: ["auth_test_mail:/data"]
+volumes:
+  auth_test_pg:
+  auth_test_mail:

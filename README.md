@@ -19,7 +19,9 @@ Mở **http://127.0.0.1:18000**. Model được lấy từ `c3-service/vendor`, 
 
 Khi stack đang chạy, xem PostgreSQL của bản Compose chính tại **http://127.0.0.1:8082**. Trang này kết nối cùng volume `phishdetect_demo_data` và chỉ mở trên máy local. Môi trường dev riêng dùng database khác và viewer ở cổng 8081.
 
-Đăng ký → **Activate demo account** → đăng nhập. Để xem admin, tạo tài khoản bằng cấu hình `ADMIN_EMAIL` và `ADMIN_PASSWORD` trong `.env` gốc trước khi chạy app. Root Docker và môi trường dev 5173/8000 dùng hai database riêng.
+Đăng ký → nhận thư tại **Mailpit** → mở liên kết → **Xác minh email** → đăng nhập. Mailpit của stack chính mở tại **http://127.0.0.1:18026** và chỉ dùng cho local; SMTP acceptance ở đây không phải email đã gửi tới Gmail thật. Root Docker và môi trường dev 5173/8000 dùng hai database riêng.
+
+Tài khoản admin đã có luôn được giữ nguyên khi nâng cấp schema. Không đặt `ADMIN_EMAIL`/`ADMIN_PASSWORD` để tạo lại hay thay mật khẩu một admin đã tồn tại. Google Login chỉ bật sau khi thêm callback `http://127.0.0.1:18000/api/auth/google/callback` trên Google Cloud và điền credentials vào root `.env` bị Git bỏ qua. Xem [báo cáo auth local](AUTH_MAIN_LOCAL_18000_REPORT.md).
 
 ## Tài liệu
 

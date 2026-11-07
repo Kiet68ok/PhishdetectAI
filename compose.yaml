@@ -1,4 +1,3 @@
-version: '3.8'
 services:
   postgres:
     image: postgres:16-alpine
@@ -36,6 +35,18 @@ services:
       timeout: 5s
       retries: 10
       start_period: 90s
+
+  # Local-only SMTP inbox for Email Verification. The dashboard uses 18026 so
+  # it does not conflict with the isolated auth-test Mailpit on 18025.
+  mailpit:
+    image: ghcr.io/axllent/mailpit@sha256:9b3a463be15354c0f0eba91697d80e3e0d8a5623ef0e627cacc836bc17fd5231
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: "2000"
+    ports:
+      - "127.0.0.1:18026:8025"
+    volumes:
+      - phishdetect_mailpit_data:/data
 
   c3:
     build:
@@ -75,6 +86,27 @@ services:
       FRONTEND_DIST: /app/frontend_dist
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      # Local email verification. SMTP acceptance in Mailpit is test-only;
+      # it does not represent delivery to a real inbox.
+      VERIFICATION_WEB_ORIGIN: ${VERIFICATION_WEB_ORIGIN:-http://127.0.0.1:18000}
+      VERIFICATION_TOKEN_TTL_SECONDS: ${VERIFICATION_TOKEN_TTL_SECONDS:-86400}
+      VERIFICATION_COOLDOWN_SECONDS: ${VERIFICATION_COOLDOWN_SECONDS:-60}
+      RESET_PASSWORD_TOKEN_TTL_SECONDS: ${RESET_PASSWORD_TOKEN_TTL_SECONDS:-900}
+      AUTH_REQUESTS_PER_MINUTE: ${AUTH_REQUESTS_PER_MINUTE:-20}
+      AUTH_EMAILS_PER_HOUR: ${AUTH_EMAILS_PER_HOUR:-5}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_SECURITY: ${SMTP_SECURITY:-plain}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-PhishDetect AI <no-reply@phishdetect.local>}
+      SMTP_TIMEOUT_SECONDS: ${SMTP_TIMEOUT_SECONDS:-10}
+      # Keep disabled unless credentials are supplied through the ignored root
+      # .env and Google Cloud also allows the 18000 callback URI.
+      GOOGLE_OAUTH_ENABLED: ${GOOGLE_OAUTH_ENABLED:-false}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://127.0.0.1:18000/api/auth/google/callback}
     depends_on:
       postgres:
         condition: service_healthy
@@ -98,3 +130,4 @@ services:
 
 volumes:
   phishdetect_demo_data:
+  phishdetect_mailpit_data:

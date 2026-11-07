@@ -1,10 +1,13 @@
-import { errorMessage } from "../api/errors";
+import { authError } from "../api/auth-errors";
 import { useState, type FormEvent } from "react";
 import { UserCircle, ShieldCheck, KeyRound, Mail, Calendar } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { authApi } from "../api";
 import { REFRESH_TOKEN_KEY } from "../api/client";
 import { PageHeader, RoleBadge } from "../components/ui";
+import { GoogleLinkedCard } from "../components/GoogleAuth";
+import { userDisplayName } from "../api/user-display";
+import "../auth.css";
 
 const PASSWORD_RULE = /^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
 
@@ -21,7 +24,7 @@ export function ProfilePage() {
           <h2 className="text-sm font-semibold text-ink-dim mb-4">Thông tin tài khoản</h2>
           <dl className="space-y-3.5 text-sm">
             <Row icon={<Mail size={14} />} label="Email" value={user.email} />
-            <Row icon={<UserCircle size={14} />} label="Tên người dùng" value={user.username} />
+            <Row icon={<UserCircle size={14} />} label="Tên hiển thị" value={userDisplayName(user)} />
             <Row icon={<ShieldCheck size={14} />} label="Mã người dùng" value={<span className="font-mono text-xs break-all">{user.id}</span>} />
             <Row
               icon={<ShieldCheck size={14} />}
@@ -44,8 +47,9 @@ export function ProfilePage() {
           </button>
         </div>
 
-        <ChangePasswordCard />
+        {user.has_password === false ? <div className="panel p-5"><h2 className="text-sm font-semibold mb-3">Phương thức đăng nhập</h2><p className="text-sm text-ink-dim">Tài khoản này đăng nhập bằng Google và không có mật khẩu PhishDetect.</p></div> : <ChangePasswordCard />}
       </div>
+      <GoogleLinkedCard />
     </div>
   );
 }
@@ -100,7 +104,7 @@ function ChangePasswordCard() {
       setNext("");
       setConfirm("");
     } catch (err: any) {
-      setError(errorMessage(err, "Không thể đổi mật khẩu."));
+      setError(authError(err, "Không thể đổi mật khẩu.").message);
     } finally {
       setIsSubmitting(false);
     }

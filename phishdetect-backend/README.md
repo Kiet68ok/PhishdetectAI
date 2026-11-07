@@ -51,7 +51,9 @@ Nếu cổng 8000 gặp WinError 10013, chọn cổng trống, ví dụ `--port 
 
 ## Tài khoản
 
-Đăng ký → **Activate demo account** → đăng nhập. Link kích hoạt chỉ trả trong môi trường development/demo. Gửi email xác thực qua SMTP production chưa được cấu hình.
+Đăng ký → nhận email xác minh → mở liên kết → **Xác minh email** → đăng nhập. Stack Docker local chính dùng Mailpit tại **http://127.0.0.1:18026**; đây là hộp thư kiểm thử, không phải gửi Gmail thật. Source không trả token kích hoạt qua API và không có cơ chế kích hoạt demo.
+
+Schema auth của stack local chính đã được migration bằng Alembic revision `20261103_02` sau backup/restore kiểm chứng. Không chạy migration hoặc copy dữ liệu giữa 18000 và 18010 tùy tiện. Xem [báo cáo 18000](../AUTH_MAIN_LOCAL_18000_REPORT.md) trước khi vận hành lại hoặc triển khai nơi khác.
 
 Tạo admin local bằng `python init_db.py --seed-admin <email> <password>` với thông tin bạn chọn. Tài khoản đã có không bị đổi mật khẩu bởi script. Với root Compose, dùng các biến `ADMIN_EMAIL`, `ADMIN_PASSWORD` trong root `.env` trước khi khởi động app.
 
@@ -61,7 +63,7 @@ JWT access ở RAM frontend; refresh token có session trong DB. Logout thu hồ
 
 | Nhóm | Endpoint |
 |---|---|
-| Auth | `/api/auth/register`, `verify-email`, `login`, `refresh`, `logout`, `me`, `change-password` |
+| Auth | `/api/auth/register`, `POST verify-email`, `resend-verification`, `login`, `refresh`, `logout`, `me`, `change-password` |
 | Trạng thái | `/health`, `/api/url-engine`, `/api/email-engine` |
 | Scan | `POST /api/check-url`, `/api/check-email`, `/api/check-email-eml`, `/api/v1/scan` |
 | Kết quả | `GET /api/scan/{id}`, `/api/explain/{id}`: owner hoặc admin |
@@ -93,4 +95,4 @@ Xem [chuẩn bị server, artifacts và rollback](../docs/DEPLOYMENT.md) và [ch
 
 ## Phạm vi production hiện tại
 
-Schema được bootstrap/nâng cấp additive trong `app/core/database.py`; chưa có migration history Alembic dù dependency đã được khai báo. Gửi email xác thực trong `app/core/email.py` vẫn là stub. Với `ENV=production`, đăng ký không trả token kích hoạt demo; cần hoàn thiện delivery trước khi public. Cấu hình server riêng nằm tại `../compose.production.yaml`, không dùng Compose dev này trên Internet.
+Schema cũ vẫn bootstrap trong `app/core/database.py`. Bảng `email_verification_tokens` được quản lý riêng bằng Alembic revision `20261103_01`, không tự tạo khi startup. Chỉ chạy migration sau khi được duyệt cho đúng database. Email dùng SMTP, token ngẫu nhiên lưu hash và dùng một lần; chưa cấu hình nhà cung cấp production. Xem [hướng dẫn test/rollback](../AUTH_EMAIL_LOCAL.md). Các script audit cũ còn dùng token demo không phù hợp với hợp đồng auth mới; dùng bộ test email riêng trong hướng dẫn.

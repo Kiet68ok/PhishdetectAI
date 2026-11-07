@@ -25,9 +25,29 @@ export interface LoginResponse {
   expires_in_hours: number;
 }
 
+export interface RegistrationResponse extends User {
+  delivery_status: "sent" | "failed";
+  resend_after_seconds: number;
+}
+
 export const authApi = {
+  googleStatus: () => apiClient.get<{ enabled: boolean }>("/api/auth/google/status"),
+  googleStart: () => apiClient.post<{ authorization_url: string }>("/api/auth/google/start", { next: "/" }, { withCredentials: true }),
+  googleLink: (current_password: string) => apiClient.post<{ authorization_url: string }>("/api/auth/google/link/start", { current_password }, { withCredentials: true }),
+  googleLinked: () => apiClient.get<{ linked: boolean; enabled: boolean; has_password: boolean }>("/api/auth/google/linked"),
+  googleComplete: () => apiClient.post<LoginResponse & { linked: boolean; next: string }>("/api/auth/google/complete", {}, { withCredentials: true }),
   register: (data: { email: string; username: string; password: string; confirm_password: string }) =>
-    apiClient.post<User & { demo_verification_token?: string | null }>("/api/auth/register", data),
+    apiClient.post<RegistrationResponse>("/api/auth/register", data),
+
+  verifyEmail: (token: string) => apiClient.post<{ message: string }>("/api/auth/verify-email", { token }),
+  resendVerification: (email: string) => apiClient.post<{ message: string; resend_after_seconds: number }>(
+    "/api/auth/resend-verification", { email }),
+
+  forgotPassword: (email: string) => apiClient.post<{ message: string; retry_after_seconds: number }>(
+    "/api/auth/forgot-password", { email }),
+
+  resetPassword: (data: { token: string; new_password: string; confirm_password: string }) =>
+    apiClient.post("/api/auth/reset-password", data),
 
   login: (data: { email: string; password: string }) =>
     apiClient.post<LoginResponse>("/api/auth/login", data),

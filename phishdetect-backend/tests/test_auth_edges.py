@@ -8,7 +8,8 @@ import httpx
 from fastapi import Depends, FastAPI, HTTPException
 
 from app.api.deps import get_optional_user
-from app.api.routes.auth import verify_email
+from app.schemas.auth import VerifyEmailRequest
+from pydantic import ValidationError
 from app.core.database import get_db
 from app.core.security import create_guest_scan_view_token, decode_token
 from app.models.enums import UserStatus
@@ -41,20 +42,8 @@ class AuthEdgeTests(unittest.IsolatedAsyncioTestCase):
                     response = await client.get('/guest-capable', headers={'Authorization': header})
                     self.assertEqual(response.status_code, 401)
 
-    async def test_reopening_activation_link_preserves_original_verification_time(self):
-        timestamp = datetime(2026, 1, 1, tzinfo=timezone.utc)
-        user = SimpleNamespace(status=UserStatus.active, email_verified_at=timestamp)
-        db = SimpleNamespace(get=AsyncMock(return_value=user), commit=AsyncMock(), refresh=AsyncMock())
-        with patch('app.api.routes.auth.decode_token', return_value={'purpose': 'verify_email', 'sub': str(uuid4())}):
-            self.assertIs(await verify_email('fixture', db), user)
-        self.assertEqual(user.email_verified_at, timestamp)
-        db.commit.assert_not_awaited()
-
-    async def test_bad_verification_subject_is_rejected_before_database_access(self):
-        for value in [None, '', 'not-a-uuid']:
-            db = AsyncMock()
-            with patch('app.api.routes.auth.decode_token', return_value={'purpose': 'verify_email', 'sub': value}):
-                with self.assertRaises(HTTPException) as caught:
-                    await verify_email('fixture', db)
-                self.assertEqual(caught.exception.status_code, 400)
-            db.get.assert_not_awaited()
+    async def test_verification_uses_opaque_token_not_jwt_or_user_id(self):
+        for token in ['', str(uuid4()), 'header.payload.signature', '\ud800', 'A' * 44]:
+            with self.subTest(kind=len(token)), self.assertRaises(ValidationError):
+                VerifyEmailRequest(token=token)
+        self.assertEqual(VerifyEmailRequest(token='A' * 43).token, 'A' * 43)

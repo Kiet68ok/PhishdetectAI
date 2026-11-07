@@ -12,6 +12,10 @@ const row = (preview: string) => ({ ...record, id: scanId, input_preview: previe
 async function session(page: Page, signedIn = true) {
   if (signedIn) await page.addInitScript(() => localStorage.setItem("phishdetect_refresh_token", "frontend-audit"));
   await page.route("**/health", route => route.fulfill({ json: { status: "ok" } }));
+  await page.route("**/api/auth/google/status", route => route.fulfill({ json: { enabled: false } }));
+  await page.route("**/api/auth/google/linked", route => route.fulfill({ json: {
+    enabled: false, linked: false, has_password: true,
+  } }));
   await page.route("**/api/auth/refresh", route => route.fulfill({ json: { access_token: "frontend-audit-access" } }));
   await page.route("**/api/auth/me", route => route.fulfill({ json: {
     id: "user-1", username: "Reviewer", email: `${"long.email".repeat(8)}@example.com`,
@@ -102,9 +106,12 @@ test("deleting the last row on a page returns to an existing page", async ({ pag
 test("registration validates blank names and multibyte password length before submitting", async ({ page }) => {
   await session(page, false);
   let submissions = 0;
-  await page.route("**/api/auth/register", route => { submissions++; return route.fulfill({ json: { demo_verification_token: "audit-token" } }); });
+  await page.route("**/api/auth/register", route => { submissions++; return route.fulfill({ status: 201, json: {
+    id: "register-fixture", email: "reviewer@example.com", username: "Reviewer", role: "user", status: "pending",
+    has_password: true, delivery_status: "sent", resend_after_seconds: 60,
+  } }); });
   await page.goto("/register");
-  await page.getByLabel("Email", { exact: true }).fill("reviewer@example.com");
+  await page.getByLabel("Địa chỉ email", { exact: true }).fill("reviewer@example.com");
   await page.getByLabel("Tên người dùng", { exact: true }).fill("   ");
   await page.getByLabel("Mật khẩu", { exact: true }).fill("Password1!");
   await page.getByLabel("Xác nhận mật khẩu", { exact: true }).fill("Password1!");
@@ -115,12 +122,14 @@ test("registration validates blank names and multibyte password length before su
   await page.getByLabel("Mật khẩu", { exact: true }).fill(longPassword);
   await page.getByLabel("Xác nhận mật khẩu", { exact: true }).fill(longPassword);
   await page.getByRole("button", { name: "Tạo tài khoản", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("Tối đa 72 byte UTF-8");
+  await expect(page.getByRole("alert")).toContainText(/tối đa 72 byte UTF-8/i);
   expect(submissions).toBe(0);
   await page.getByLabel("Mật khẩu", { exact: true }).fill("Password1!");
   await page.getByLabel("Xác nhận mật khẩu", { exact: true }).fill("Password1!");
   await page.getByRole("button", { name: "Tạo tài khoản", exact: true }).click();
-  await expect(page.getByRole("link", { name: "Kích hoạt tài khoản demo" })).toBeVisible();
+  await expect(page).toHaveURL(/\/verification-pending$/);
+  await expect(page.getByRole("heading", { name: "Kiểm tra email của bạn" })).toBeVisible();
+  await expect(page.getByText("Kích hoạt tài khoản demo")).toHaveCount(0);
   expect(submissions).toBe(1);
 });
 

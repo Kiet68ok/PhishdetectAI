@@ -39,12 +39,19 @@ test("reference dark theme, dashboard quick scan and scanner results stay consis
   await page.goto("/");
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(8, 18, 40)");
   await expect(page.locator("body")).toHaveCSS("color", "rgb(238, 244, 255)");
+  const ticker = page.locator(".threat-ticker");
+  await expect(ticker).toBeVisible();
+  await expect(page.locator(".ticker-marquee")).toHaveCSS("animation-name", "marquee");
+  await ticker.hover();
+  await expect(page.locator(".ticker-marquee")).toHaveCSS("animation-play-state", "paused");
+  await ticker.focus();
+  await expect(page.locator(".ticker-marquee")).toHaveCSS("animation-play-state", "paused");
   await expect(page.locator(".feature-card").first()).toHaveCSS("background-color", "rgb(14, 28, 56)");
   await page.screenshot({ path: "test-results/final-overview.png", fullPage: true });
   await page.getByRole("textbox", { name: "Quét nhanh URL" }).fill("https://example.com/verify-account");
   await page.getByRole("button", { name: "Phân tích", exact: true }).click();
   await expect(page.locator(".dashboard-result")).toContainText("ĐÁNG NGỜ");
-  await page.getByRole("link", { name: "Công cụ quét URL" }).click();
+  await page.getByRole("link", { name: /Phân tích URL/ }).click();
   await page.getByRole("button", { name: /Địa chỉ IP làm máy chủ/ }).click();
   await expect(page.locator(".result-panel")).toHaveCount(0);
   await page.getByRole("button", { name: "Phân tích URL", exact: true }).click();
@@ -54,6 +61,17 @@ test("reference dark theme, dashboard quick scan and scanner results stay consis
   await page.screenshot({ path: "test-results/final-scan-result.png", fullPage: true });
 });
 
+test("ticker remains readable when reduced motion is enabled", async ({ page }) => {
+  await mockAPI(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.locator(".threat-ticker")).toBeVisible();
+  await expect(page.locator(".ticker-marquee")).toHaveCSS("animation-name", "none");
+  await expect(page.locator('.ticker-marquee > span[aria-hidden="true"]')).toHaveCSS("display", "none");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
 test("signed-in pages, explanation and feedback work in the redesigned layout", async ({ page }) => {
   await mockAPI(page, true);
   const errors: string[] = [];
@@ -61,7 +79,7 @@ test("signed-in pages, explanation and feedback work in the redesigned layout", 
   for (const width of [1910, 820]) {
     await page.setViewportSize({ width, height: 960 });
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: /Nhận diện lừa đảo/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Phát hiện dấu hiệu/ })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     if (width === 1910) await page.screenshot({ path: "test-results/reference-admin-dashboard.png", fullPage: true });
   }
