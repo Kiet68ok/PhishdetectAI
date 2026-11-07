@@ -355,7 +355,6 @@ class GoogleIntegration(unittest.IsolatedAsyncioTestCase):
             conn.exec_driver_sql(f'CREATE SCHEMA "{schema}"')
             conn.exec_driver_sql(f'SET LOCAL search_path TO "{schema}"')
             Base.metadata.create_all(conn, tables=[t for t in Base.metadata.sorted_tables if t.name not in {"auth_identities", "email_verification_tokens"}])
-            conn.exec_driver_sql('ALTER TABLE users DROP COLUMN email_verified_via')
             conn.exec_driver_sql('ALTER TABLE users ALTER COLUMN password_hash SET NOT NULL')
             uid = uuid4()
             conn.execute(text("INSERT INTO users(id,email,username,password_hash,role,status) VALUES (:id,'legacy@example.com','legacy','unchanged-hash','admin','active')"), {"id": uid})

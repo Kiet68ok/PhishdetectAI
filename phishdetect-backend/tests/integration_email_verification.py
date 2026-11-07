@@ -248,7 +248,6 @@ class EmailVerificationIntegration(unittest.IsolatedAsyncioTestCase):
             conn.exec_driver_sql(f'CREATE SCHEMA "{schema}"')
             conn.exec_driver_sql(f'SET LOCAL search_path TO "{schema}"')
             Base.metadata.create_all(conn, tables=[t for t in Base.metadata.sorted_tables if t.name not in {'email_verification_tokens', 'auth_identities'}])
-            conn.exec_driver_sql('ALTER TABLE users DROP COLUMN email_verified_via')
             conn.exec_driver_sql('ALTER TABLE users ALTER COLUMN password_hash SET NOT NULL')
             uid = uuid4()
             sid = uuid4()
