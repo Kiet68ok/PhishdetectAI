@@ -85,7 +85,7 @@ jobs:
             EOF
 
             # Deploy without deleting database volumes
-            docker compose -f compose.production.yaml up -d --build --remove-orphans
+            docker-compose -f compose.production.yaml up -d --build --remove-orphans
 
             # Check container status
-            docker compose -f compose.production.yaml ps
+            docker-compose -f compose.production.yaml ps
