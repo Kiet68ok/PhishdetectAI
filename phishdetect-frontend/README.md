@@ -14,7 +14,7 @@ Mở **http://127.0.0.1:18000**. Không cần chạy thêm npm/uvicorn ở chế
 
 ## Chạy frontend khi phát triển
 
-Cần Node.js 20+, backend ở cổng 8000 và C3 ở cổng 8001; xem [README backend](../phishdetect-backend/README.md).
+Cần Node.js `20.19+` hoặc `22.12+`, backend ở cổng 8000 và C3 ở cổng 8001; xem [README backend](../phishdetect-backend/README.md). Mức tối thiểu này tương thích với Vite 7.
 
 Tại `phishdetect-frontend`:
 
