@@ -48,13 +48,34 @@ def origin() -> str:
     return f"{p.scheme}://{p.netloc}"
 
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 def configured() -> bool:
-    if not (settings.GOOGLE_OAUTH_ENABLED and settings.GOOGLE_CLIENT_ID.strip() and settings.GOOGLE_CLIENT_SECRET.strip()):
+    if not settings.GOOGLE_OAUTH_ENABLED:
+        logger.warning("Google OAuth chưa được bật: GOOGLE_OAUTH_ENABLED=false")
         return False
+
+    if not settings.GOOGLE_CLIENT_ID.strip():
+        logger.error("Google OAuth thiếu GOOGLE_CLIENT_ID")
+        return False
+
+    if not settings.GOOGLE_CLIENT_SECRET.strip():
+        logger.error("Google OAuth thiếu GOOGLE_CLIENT_SECRET")
+        return False
+
     try:
         origin()
         return True
-    except (ValueError, OAuthFailure):
+
+    except (ValueError, OAuthFailure) as exc:
+        logger.error(
+            "Google OAuth cấu hình GOOGLE_REDIRECT_URI không hợp lệ. "
+            "Kiểm tra HTTPS, domain và đường dẫn callback. "
+            "Loại lỗi: %s",
+            type(exc).__name__,
+        )
         return False
 
 
