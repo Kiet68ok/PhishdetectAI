@@ -106,7 +106,7 @@ services:
       GOOGLE_OAUTH_ENABLED: ${GOOGLE_OAUTH_ENABLED:-true}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-689170061108-2dabf416a3g3t7te895mbk81cu032pt5.apps.googleusercontent.com}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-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}
-      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-https://phishdetect.duckdns.org/api/auth/google/callback}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-https://phishdetectai.duckdns.org/api/auth/google/callback}
     depends_on:
       postgres:
         condition: service_healthy
