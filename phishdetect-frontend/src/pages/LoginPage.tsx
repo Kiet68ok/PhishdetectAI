@@ -6,6 +6,7 @@ import { useAuth } from "../context/AuthContext";
 import { AuthShell } from "../components/AuthShell";
 import { GoogleLoginButton } from "../components/GoogleAuth";
 import "../auth.css";
+import { safeInternalRedirect } from "../safe-internal-redirect";
 
 export function LoginPage() {
   const { login, user } = useAuth();
