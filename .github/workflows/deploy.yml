@@ -84,6 +84,5 @@ jobs:
             VERIFICATION_WEB_ORIGIN=$VERIFICATION_WEB_ORIGIN
             EOF
 
-            # Deploy without deleting database volumes
             docker-compose -f compose.production.yaml down -v
             docker-compose -f compose.production.yaml up -d --build
