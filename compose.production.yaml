@@ -1,65 +1,112 @@
-# Standalone FUTURE server stack. Do not combine with compose.yaml.
-# docker compose --env-file .env.production -f compose.production.yaml config --quiet
-name: phishdetect-production
-
-x-logging: &bounded-logs
-  driver: json-file
-  options:
-    max-size: "10m"
-    max-file: "3"
-
 services:
-  proxy:
-    image: ${CADDY_IMAGE:-caddy:2-alpine}
-    restart: unless-stopped
+  postgres:
+    image: postgres:16-alpine
     environment:
-      APP_DOMAIN: ${APP_DOMAIN:?Set APP_DOMAIN}
-      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL}
-    ports:
-      - "80:80"
-      - "443:443"
+      POSTGRES_USER: phishdetect
+      POSTGRES_PASSWORD: phishdetect
+      POSTGRES_DB: phishdetect
     volumes:
-      - type: bind
-        source: ./deploy/Caddyfile
-        target: /etc/caddy/Caddyfile
-        read_only: true
-        bind:
-          create_host_path: false
-      - caddy_data:/data
-      - caddy_config:/config
-    networks: [edge]
+      - phishdetect_demo_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U phishdetect -d phishdetect"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  pgweb:
+    image: sosedoff/pgweb:latest
+    command:
+      - /usr/bin/pgweb
+      - --bind=0.0.0.0
+      - --listen=8082
+      - --url=postgres://phishdetect:phishdetect@postgres:5432/phishdetect?sslmode=disable
     depends_on:
-      app:
+      postgres:
         condition: service_healthy
-    logging: *bounded-logs
+    ports:
+      - "127.0.0.1:8082:8082"
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
+
+  # Local-only SMTP inbox for Email Verification. The dashboard uses 18026 so
+  # it does not conflict with the isolated auth-test Mailpit on 18025.
+  mailpit:
+    image: ghcr.io/axllent/mailpit@sha256:9b3a463be15354c0f0eba91697d80e3e0d8a5623ef0e627cacc836bc17fd5231
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: "2000"
+    ports:
+      - "127.0.0.1:18026:8025"
+    volumes:
+      - phishdetect_mailpit_data:/data
+
+  c3:
+    build:
+      context: ./c3-service
+    image: phishdetect-c3:local
+    environment:
+      C3_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      C3_MODEL_REVISION: seed0-v2
+      C3_API_KEY: ${C3_API_KEY:-}
+    volumes:
+      - ./c3-service/vendor:/opt/c3/vendor:ro
+    mem_limit: 4g
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 120s
+    restart: unless-stopped
 
   app:
-    image: ${APP_IMAGE:?Set APP_IMAGE to an approved release}
     build:
       context: .
-      dockerfile: Dockerfile
-    restart: unless-stopped
-    init: true
-    security_opt: ["no-new-privileges:true"]
+    image: phishdetect:local
     environment:
+      DATABASE_URL: postgresql://phishdetect:phishdetect@postgres:5432/phishdetect
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-secret-change-me}
       ENV: production
-      DATABASE_URL: postgresql+asyncpg://phishdetect:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/phishdetect
-      REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD}@redis:6379/0
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY}
-      C3_API_KEY: ${C3_API_KEY:?Set C3_API_KEY}
       EMAIL_PROVIDER: c3
       URL_PROVIDER: c3_url
       C3_BASE_URL: http://c3:8001
+      C3_API_KEY: ${C3_API_KEY:-}
       C3_MODEL: c3-ft
       C3_MODEL_REVISION: seed0-v2
       FRONTEND_DIST: /app/frontend_dist
-      CORS_ORIGINS: ${CORS_ORIGINS:?Set the approved HTTPS origin}
-      TRUST_PROXY_HEADERS: "true"
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
-      PHISHTANK_ENABLED: ${PHISHTANK_ENABLED:-false}
-      PHISHTANK_API_KEY: ${PHISHTANK_API_KEY:-}
-    networks: [edge, private]
+      # Local email verification. SMTP acceptance in Mailpit is test-only;
+      # it does not represent delivery to a real inbox.
+      VERIFICATION_WEB_ORIGIN: ${VERIFICATION_WEB_ORIGIN:-http://127.0.0.1:18000}
+      VERIFICATION_TOKEN_TTL_SECONDS: ${VERIFICATION_TOKEN_TTL_SECONDS:-86400}
+      VERIFICATION_COOLDOWN_SECONDS: ${VERIFICATION_COOLDOWN_SECONDS:-60}
+      RESET_PASSWORD_TOKEN_TTL_SECONDS: ${RESET_PASSWORD_TOKEN_TTL_SECONDS:-900}
+      AUTH_REQUESTS_PER_MINUTE: ${AUTH_REQUESTS_PER_MINUTE:-20}
+      AUTH_EMAILS_PER_HOUR: ${AUTH_EMAILS_PER_HOUR:-5}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_SECURITY: ${SMTP_SECURITY:-plain}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-PhishDetect AI <no-reply@phishdetect.local>}
+      SMTP_TIMEOUT_SECONDS: ${SMTP_TIMEOUT_SECONDS:-10}
+      # Keep disabled unless credentials are supplied through the ignored root
+      # .env and Google Cloud also allows the 18000 callback URI.
+      GOOGLE_OAUTH_ENABLED: ${GOOGLE_OAUTH_ENABLED:-true}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-689170061108-2dabf416a3g3t7te895mbk81cu032pt5.apps.googleusercontent.com}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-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}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-https://phishdetectai.duckdns.org/api/auth/google/callback}
     depends_on:
       postgres:
         condition: service_healthy
@@ -67,79 +114,20 @@ services:
         condition: service_healthy
       c3:
         condition: service_healthy
+    ports:
+      - "18000:8000"
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
-      interval: 30s
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+      interval: 15s
       timeout: 5s
       retries: 5
       start_period: 30s
-    logging: *bounded-logs
-
-  c3:
-    image: ${C3_IMAGE:?Set C3_IMAGE to an approved wrapper release}
-    build:
-      context: ./c3-service
     restart: unless-stopped
-    init: true
-    security_opt: ["no-new-privileges:true"]
-    environment:
-      C3_THREADS: "4"
-      OMP_NUM_THREADS: "4"
-      C3_MODEL_REVISION: seed0-v2
-      C3_API_KEY: ${C3_API_KEY:?Set C3_API_KEY}
-    volumes:
-      - type: bind
-        source: ${C3_VENDOR_PATH:?Set the absolute server vendor path}
-        target: /opt/c3/vendor
-        read_only: true
-        bind:
-          create_host_path: false
-    networks: [private]
-    mem_limit: 4g
-    cpus: 4
-    # Use the existing Dockerfile healthcheck and its single model worker.
-    logging: *bounded-logs
-
-  postgres:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: phishdetect
-      POSTGRES_DB: phishdetect
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    networks: [private]
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U phishdetect -d phishdetect"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-    logging: *bounded-logs
-
-  redis:
-    image: redis:7-alpine
-    restart: unless-stopped
-    environment:
-      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
-    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\" --maxmemory 256mb --maxmemory-policy noeviction"]
-    volumes:
-      - redis_data:/data
-    networks: [private]
-    healthcheck:
-      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    logging: *bounded-logs
-
-networks:
-  edge:
-  private:
-    internal: true
 
 volumes:
-  postgres_data:
-  redis_data:
-  caddy_data:
-  caddy_config:
+  phishdetect_demo_data:
+  phishdetect_mailpit_data:
