@@ -6,13 +6,13 @@ import { LogIn } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { AuthShell } from "../components/AuthShell";
 import { GoogleLoginButton } from "../components/GoogleAuth";
+import { safeInternalRedirect } from "../safe-internal-redirect";
 
 export function LoginPage() {
   const { login, user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = location.state?.from;
-  const destination = typeof from === "string" && from.startsWith("/") && !from.startsWith("//") ? from : null;
+  const destination = safeInternalRedirect(location.state?.from, "");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -20,7 +20,7 @@ export function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // SCR-01: Login is Guest-only — an already-authenticated session skips it.
-  if (user) return <Navigate to={destination ?? (user.role === "admin" ? "/admin" : "/")} replace />;
+  if (user) return <Navigate to={destination || (user.role === "admin" ? "/admin" : "/")} replace />;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -32,7 +32,7 @@ export function LoginPage() {
       const loggedInUser = await login(email, password);
       // Role-aware landing: an admin's primary workspace is the SOC console,
       // not the public marketing dashboard a guest/user starts on.
-      navigate(destination ?? (loggedInUser.role === "admin" ? "/admin" : "/"), { replace: true });
+      navigate(destination || (loggedInUser.role === "admin" ? "/admin" : "/"), { replace: true });
     } catch (err: any) {
       setError(errorMessage(err, "Đăng nhập không thành công. Hãy kiểm tra thông tin đăng nhập."));
       setNeedsVerification(axios.isAxiosError(err) && err.response?.data?.detail === "Account is pending");
