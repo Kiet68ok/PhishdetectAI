@@ -23,7 +23,6 @@
 *.key
 backups
 *.safetensors
-*.joblib
 *.parquet
 AUDIT_REPORT.md
 *_REVIEW_*.md
@@ -32,6 +31,5 @@ DEMO_*.md
 WORK_HANDOFF.md
 review*.md
 render.yaml
-c3-service/vendor
 c3-service/runtime-reports
 c3-service/runtime.env

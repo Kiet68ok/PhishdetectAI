@@ -37,7 +37,6 @@ playwright-report/
 *.key
 backups/
 *.safetensors
-*.joblib
 *.parquet
 
 # Unchanged ATTT runtime copies and local ML environment (large artifacts).
