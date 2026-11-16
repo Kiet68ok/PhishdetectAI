@@ -54,6 +54,16 @@ class GoogleOIDCUnit(unittest.IsolatedAsyncioTestCase):
         self.assertIn("stage=signature_or_token_decode", message)
         self.assertNotIn(raw_token, message)
 
+    def test_invalid_audience_logs_claim_name_without_value(self):
+        raw_token = self.token(self.claims(aud="attacker"))
+        with self.assertLogs("phishdetect.oauth", level="WARNING") as logs, \
+             self.assertRaises(oauth.OAuthFailure):
+            oauth.verify_id_token(raw_token, self.jwks, "unit-nonce", "")
+        message = "\n".join(logs.output)
+        self.assertIn("stage=oidc_claim_validation", message)
+        self.assertIn("claim=aud", message)
+        self.assertNotIn("attacker", message)
+
     def test_invalid_claims_fail_closed(self):
         for changes in ({"aud": "attacker"}, {"iss": "https://evil.example"}, {"exp": int(time.time()) - 60},
                         {"nonce": "wrong"}, {"email_verified": False}, {"email_verified": "true"},

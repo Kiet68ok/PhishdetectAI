@@ -28,6 +28,8 @@ BROWSER_COOKIE = "pd_google_browser"
 COMPLETE_COOKIE = "pd_google_complete"
 OPAQUE = re.compile(r"^[A-Za-z0-9_-]{43}$")
 ALLOWED_NEXT = {"/", "/profile"}
+SAFE_OIDC_CLAIMS = {"iss", "aud", "exp", "iat", "nonce", "azp", "at_hash", "auth_time",
+                    "email", "email_verified", "sub", "nbf"}
 logger = logging.getLogger("phishdetect.oauth")
 
 
@@ -141,9 +143,16 @@ def client(**kwargs):
 
 def log_identity_validation_failure(stage: str, exc: Exception, claim: str | None = None):
     if claim is None:
-        match = re.search(r"\b(iss|aud|exp|iat|nonce|azp|at_hash|auth_time)\b",
-                          str(exc), flags=re.IGNORECASE)
-        claim = match.group(1).lower() if match else None
+        exception_claim = getattr(exc, "claim", None)
+        if isinstance(exception_claim, str):
+            claims = exception_claim.split(",")
+            if claims and all(name in SAFE_OIDC_CLAIMS for name in claims):
+                claim = ",".join(claims)
+        if claim is None:
+            match = re.search(r"\b(iss|aud|exp|iat|nonce|azp|at_hash|auth_time|"
+                              r"email_verified|email|sub|nbf)\b",
+                              str(exc), flags=re.IGNORECASE)
+            claim = match.group(1).lower() if match else None
     logger.warning("Google ID token validation failed: stage=%s error_type=%s claim=%s",
                    stage, type(exc).__name__, claim or "unknown")
 
