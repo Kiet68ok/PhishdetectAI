@@ -46,8 +46,13 @@ class GoogleOIDCUnit(unittest.IsolatedAsyncioTestCase):
 
     def test_bad_signature_is_rejected(self):
         other = RSAKey.generate_key(2048, parameters={"kid": "unit-test-key"})
-        with self.assertRaises(oauth.OAuthFailure):
-            oauth.verify_id_token(self.token(key=other), self.jwks, "unit-nonce", "")
+        raw_token = self.token(key=other)
+        with self.assertLogs("phishdetect.oauth", level="WARNING") as logs, \
+             self.assertRaises(oauth.OAuthFailure):
+            oauth.verify_id_token(raw_token, self.jwks, "unit-nonce", "")
+        message = "\n".join(logs.output)
+        self.assertIn("stage=signature_or_token_decode", message)
+        self.assertNotIn(raw_token, message)
 
     def test_invalid_claims_fail_closed(self):
         for changes in ({"aud": "attacker"}, {"iss": "https://evil.example"}, {"exp": int(time.time()) - 60},

@@ -1,3 +1,4 @@
+import logging
 import secrets
 from typing import Literal
 from uuid import UUID
@@ -22,6 +23,7 @@ from app.services.google_accounts import active_link_user, resolve_identity
 
 router = APIRouter(prefix="/api/auth/google", tags=["auth"])
 PRIVATE_HEADERS = {"Cache-Control": "no-store", "Pragma": "no-cache", "Referrer-Policy": "no-referrer"}
+logger = logging.getLogger("phishdetect.oauth")
 
 
 class StartRequest(BaseModel):
@@ -112,6 +114,7 @@ async def google_callback(request: Request, db: AsyncSession = Depends(get_db)):
         set_cookie(response, oauth.COMPLETE_COOKIE, ticket, 60)
         return response
     except oauth.OAuthFailure as exc:
+        logger.warning("Google OAuth callback rejected: code=%s", exc.code)
         await db.rollback()
         response = RedirectResponse(oauth.origin() + "/auth/google/complete?error=" + exc.code,
                                     status_code=303, headers=PRIVATE_HEADERS)
