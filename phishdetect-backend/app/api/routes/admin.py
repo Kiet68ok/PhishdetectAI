@@ -45,8 +45,8 @@ async def get_admin_stats(db: AsyncSession = Depends(get_db)):
         )
     ).scalar_one()
 
-    # Chỉ quét URL mới có cache, nên tỉ lệ cache hit phải chia cho số lượt quét URL
-    # (chia cho tổng cả email sẽ làm tỉ lệ thấp sai lệch).
+
+
     url_scans_24h = (
         await db.execute(
             select(func.count()).select_from(ScanHistory).where(

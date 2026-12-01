@@ -59,13 +59,13 @@ services:
       C3_API_KEY: ${C3_API_KEY:-}
     volumes:
       - ./c3-service/vendor:/opt/c3/vendor:ro
-    mem_limit: 4g
+    mem_limit: 3g
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/api/health', timeout=3)"]
       interval: 10s
       timeout: 5s
       retries: 15
-      start_period: 120s
+      start_period: 180s
     restart: unless-stopped
 
   app:
@@ -104,8 +104,8 @@ services:
       # Keep disabled unless credentials are supplied through the ignored root
       # .env and Google Cloud also allows the 18000 callback URI.
       GOOGLE_OAUTH_ENABLED: ${GOOGLE_OAUTH_ENABLED:-true}
-      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-689170061108-2dabf416a3g3t7te895mbk81cu032pt5.apps.googleusercontent.com}
-      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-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}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-689170061108-083m64g3vucusua1f221kufhrc7od49a.apps.googleusercontent.com}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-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}
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-https://phishdetectai.duckdns.org/api/auth/google/callback}
     depends_on:
       postgres:

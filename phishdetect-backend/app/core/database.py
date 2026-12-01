@@ -6,7 +6,7 @@ from sqlalchemy import MetaData, text
 
 from app.core.config import settings
 
-# async_database_url tự chuyển link Neon/Render sang dạng asyncpg (xem config.py)
+
 engine = create_async_engine(settings.async_database_url, echo=False, pool_pre_ping=True)
 
 AsyncSessionLocal = async_sessionmaker(
@@ -42,8 +42,8 @@ async def init_db() -> None:
 
     async with engine.begin() as conn:
         def create_all_tables(sync):
-            # Dùng trực tiếp Base.metadata để tạo tất cả các bảng được định nghĩa trong mô hình ORM,
-            # không bỏ sót bảng nào và không xóa cột nào.
+
+
             Base.metadata.create_all(sync)
             
         await conn.run_sync(create_all_tables)

@@ -19,7 +19,7 @@ class EmailRequest(BaseModel):
 
 
 class RegisterRequest(EmailRequest):
-    # Cột users.username là String(50) → giới hạn 50 ở đây luôn, nếu không DB báo lỗi 500.
+
     username: str = Field(min_length=1, max_length=50)
     password: str
     confirm_password: str
@@ -86,7 +86,7 @@ class LogoutRequest(RefreshRequest):
 class ChangePasswordRequest(BaseModel):
     current_password: str
     new_password: str
-    # Refresh token của phiên hiện tại: giữ lại phiên này, đăng xuất mọi phiên khác.
+
     keep_refresh_token: str | None = None
 
     @field_validator("keep_refresh_token")

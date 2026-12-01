@@ -6,7 +6,6 @@ from app.services.cache_service import check_rate_limit, RateLimitUnavailable
 
 
 async def enforce_scan_rate_limit(request: Request) -> None:
-    # Không xác định được IP (hiếm) thì gom chung vào một "xô" để vẫn bị giới hạn.
     client_ip = get_client_ip(request) or "unknown"
     try:
         allowed = await check_rate_limit(client_ip)

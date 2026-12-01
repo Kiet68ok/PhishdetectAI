@@ -30,7 +30,7 @@ async def submit_feedback(
     if scan is None or scan.user_id != current_user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Scan not found")
 
-    # Mỗi người chỉ báo cáo 1 lần cho 1 lượt quét, tránh danh sách admin bị trùng lặp.
+
     existing = await db.execute(
         select(UserFeedback.id).where(
             UserFeedback.scan_id == payload.scan_id, UserFeedback.user_id == current_user.id

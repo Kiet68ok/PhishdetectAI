@@ -2,7 +2,7 @@
 
 Đồ án SE: web và extension quét phishing, tích hợp bộ C3-Phish của nhóm ATTT. React/TypeScript → FastAPI → PostgreSQL/Redis; model chạy trong service Python riêng.
 
-## Chạy demo đầy đủ trên máy local
+
 
 Clone repository, dùng Docker Engine/Compose v2 hoặc Docker Desktop và chuẩn bị bộ C3 được bàn giao **riêng**. GitHub không chứa `vendor`, trọng số hoặc database. Xem [chuẩn bị artifacts](docs/DEPLOYMENT.md#3-c3-nguyên-bản-và-cách-cung-cấp-riêng).
 
@@ -23,7 +23,7 @@ Khi stack đang chạy, xem PostgreSQL của bản Compose chính tại **http:/
 
 Tài khoản admin đã có luôn được giữ nguyên khi nâng cấp schema. Không đặt `ADMIN_EMAIL`/`ADMIN_PASSWORD` để tạo lại hay thay mật khẩu một admin đã tồn tại. Google Login chỉ bật sau khi thêm callback `http://127.0.0.1:18000/api/auth/google/callback` trên Google Cloud và điền credentials vào root `.env` bị Git bỏ qua. Xem [báo cáo auth local](AUTH_MAIN_LOCAL_18000_REPORT.md).
 
-## Tài liệu
+
 
 - [Chuẩn bị Ubuntu, cấu hình môi trường, backup và rollback](docs/DEPLOYMENT.md)
 - [Kiểm tra trước khi phát hành và các giới hạn còn lại](docs/RELEASE_CHECKLIST.md)
@@ -33,7 +33,7 @@ Tài khoản admin đã có luôn được giữ nguyên khi nâng cấp schema.
 
 Quét URL dùng learner XGBoost kênh URL: mọi URL cache miss được suy luận và giải thích bằng TreeSHAP; URL cache hit tái sử dụng kết quả model/TreeSHAP đã lưu. Threat-feed sync vẫn có trong backend nhưng không nằm trong đường quét URL. Email dùng C3-Casc/C3-FT-Casc với ngưỡng gốc. Không huấn luyện lại, đổi trọng số hoặc chỉnh kết quả nghiên cứu ATTT. Điểm URL chưa được hiệu chuẩn cho bài toán URL độc lập.
 
-## Chuẩn bị server — chưa triển khai
+
 
 `compose.production.yaml`, `.env.production.example` và `deploy/Caddyfile` là cấu hình **riêng** cho lần triển khai Ubuntu sau này. Không ghép chúng vào `compose.yaml` local. Các biến secret bắt buộc được để trống trong mẫu để cấu hình dừng khi chưa điền.
 

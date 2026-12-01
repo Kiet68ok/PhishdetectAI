@@ -28,6 +28,8 @@ BROWSER_COOKIE = "pd_google_browser"
 COMPLETE_COOKIE = "pd_google_complete"
 OPAQUE = re.compile(r"^[A-Za-z0-9_-]{43}$")
 ALLOWED_NEXT = {"/", "/profile"}
+SAFE_OIDC_CLAIMS = {"iss", "aud", "exp", "iat", "nonce", "azp", "at_hash", "auth_time",
+                    "email", "email_verified", "sub", "nbf"}
 logger = logging.getLogger("phishdetect.oauth")
 
 
@@ -47,10 +49,6 @@ def origin() -> str:
         raise OAuthFailure("not_configured")
     return f"{p.scheme}://{p.netloc}"
 
-
-import logging
-
-logger = logging.getLogger(__name__)
 
 def configured() -> bool:
     if not settings.GOOGLE_OAUTH_ENABLED:
@@ -143,6 +141,22 @@ def client(**kwargs):
         timeout=10, follow_redirects=False, trust_env=False, **kwargs)
 
 
+def log_identity_validation_failure(stage: str, exc: Exception, claim: str | None = None):
+    if claim is None:
+        exception_claim = getattr(exc, "claim", None)
+        if isinstance(exception_claim, str):
+            claims = exception_claim.split(",")
+            if claims and all(name in SAFE_OIDC_CLAIMS for name in claims):
+                claim = ",".join(claims)
+        if claim is None:
+            match = re.search(r"\b(iss|aud|exp|iat|nonce|azp|at_hash|auth_time|"
+                              r"email_verified|email|sub|nbf)\b",
+                              str(exc), flags=re.IGNORECASE)
+            claim = match.group(1).lower() if match else None
+    logger.warning("Google ID token validation failed: stage=%s error_type=%s claim=%s",
+                   stage, type(exc).__name__, claim or "unknown")
+
+
 async def start_transaction(browser: str, next_path: str, link: dict | None = None) -> str:
     if next_path not in ALLOWED_NEXT:
         raise OAuthFailure("invalid_redirect")
@@ -158,26 +172,35 @@ async def start_transaction(browser: str, next_path: str, link: dict | None = No
 def verify_id_token(raw_token: str, jwks: dict, nonce: str, access_token: str) -> dict:
     try:
         decoded = jwt.decode(raw_token, KeySet.import_key_set(jwks), algorithms=["RS256"])
+    except Exception as exc:
+        log_identity_validation_failure("signature_or_token_decode", exc)
+        raise OAuthFailure("invalid_identity") from None
+    try:
         claims = CodeIDToken(decoded.claims, decoded.header, options={
             "iss": {"essential": True, "values": ["https://accounts.google.com", "accounts.google.com"]},
             "aud": {"essential": True, "value": settings.GOOGLE_CLIENT_ID},
             "email": {"essential": True},
         }, params={"nonce": nonce, "client_id": settings.GOOGLE_CLIENT_ID, "access_token": access_token})
         claims.validate(leeway=30)
-        if claims.get("email_verified") is not True:
-            raise OAuthFailure("email_unverified")
-        sub = claims.get("sub")
-        if not isinstance(sub, str) or not sub or len(sub) > 255:
-            raise OAuthFailure("invalid_identity")
-        email = str(TypeAdapter(EmailStr).validate_python(claims["email"])).strip().lower()
-        if len(email) > 255:
-            raise OAuthFailure("invalid_identity")
-        return {"sub": sub, "email": email}
-    except OAuthFailure:
-        raise
-    except Exception:
-        # Never log the JWT, claims, provider response or exception text.
+    except Exception as exc:
+        log_identity_validation_failure("oidc_claim_validation", exc)
         raise OAuthFailure("invalid_identity") from None
+    if claims.get("email_verified") is not True:
+        logger.warning("Google ID token rejected: reason=email_unverified")
+        raise OAuthFailure("email_unverified")
+    sub = claims.get("sub")
+    if not isinstance(sub, str) or not sub or len(sub) > 255:
+        logger.warning("Google ID token rejected: reason=invalid_subject")
+        raise OAuthFailure("invalid_identity")
+    try:
+        email = str(TypeAdapter(EmailStr).validate_python(claims["email"])).strip().lower()
+    except Exception as exc:
+        log_identity_validation_failure("email_validation", exc, claim="email")
+        raise OAuthFailure("invalid_identity") from None
+    if len(email) > 255:
+        logger.warning("Google ID token rejected: reason=email_too_long")
+        raise OAuthFailure("invalid_identity")
+    return {"sub": sub, "email": email}
 
 
 async def fetch_jwks() -> dict:
@@ -189,6 +212,7 @@ async def fetch_jwks() -> dict:
 
 async def exchange_identity(code: str, transaction: dict) -> dict:
     if not code or len(code) > 4096:
+        logger.warning("Google OAuth callback rejected: reason=invalid_authorization_code")
         raise OAuthFailure("invalid_identity")
     try:
         async with client() as oauth:

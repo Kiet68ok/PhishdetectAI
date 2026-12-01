@@ -36,7 +36,7 @@ jobs:
           GOOGLE_OAUTH_ENABLED: ${{ secrets.GOOGLE_OAUTH_ENABLED }}
           GOOGLE_REDIRECT_URI: ${{ secrets.GOOGLE_REDIRECT_URI }}
 
-          # Bổ sung đầy đủ các biến SMTP vào env
+
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
           SMTP_SECURITY: ${{ secrets.SMTP_SECURITY }}
@@ -52,7 +52,7 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           command_timeout: 30m
 
-          # Pass GitHub environment variables to VPS (thêm các biến SMTP vào danh sách)
+
           envs: JWT_SECRET_KEY,ADMIN_EMAIL,ADMIN_PASSWORD,C3_API_KEY,GOOGLE_CLIENT_ID,GOOGLE_CLIENT_SECRET,GOOGLE_OAUTH_ENABLED,GOOGLE_REDIRECT_URI,SMTP_HOST,SMTP_PORT,SMTP_SECURITY,SMTP_USERNAME,SMTP_PASSWORD,SMTP_FROM,SMTP_TIMEOUT_SECONDS,VERIFICATION_WEB_ORIGIN
 
           script: |

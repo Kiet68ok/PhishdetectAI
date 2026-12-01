@@ -339,7 +339,7 @@ async def get_scan_result(
     analysis = (shap.explanation_data or {}).get("analysis") if shap else None
     is_owner = current_user is not None and scan.user_id == current_user.id
 
-    # Người dùng đã báo cáo scan này chưa? (để frontend hiện "đã gửi" thay vì nút báo cáo)
+
     has_feedback = False
     if is_owner:
         feedback_row = await db.execute(

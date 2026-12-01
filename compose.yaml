@@ -58,7 +58,7 @@ services:
       C3_MODEL_REVISION: seed0-v2
       C3_API_KEY: ${C3_API_KEY:-}
     volumes:
-      - ./c3-service/vendor:/opt/c3/vendor:ro
+      - ./c3-service/vendor:/opt/c3/vendor
     mem_limit: 4g
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/api/health', timeout=3)"]
