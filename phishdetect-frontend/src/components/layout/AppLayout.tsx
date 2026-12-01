@@ -1,20 +1,11 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate, Link } from "react-router-dom";
-import { LayoutDashboard, Globe, Mail, History, FileText, ShieldAlert, LogOut, ShieldCheck, UserCircle, LogIn, Puzzle, ArrowUpRight, Search } from "lucide-react";
+import { LayoutDashboard, Globe, Mail, History, FileText, ShieldAlert, LogOut, ShieldCheck, LogIn, Puzzle } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { apiClient } from "../../api/client";
 import { RoleBadge } from "../ui";
 import { ThreatTicker } from "./ThreatTicker";
 import { userDisplayName } from "../../api/user-display";
-
-const sidebarItems = [
-  { to: "/", label: "Tổng quan", icon: LayoutDashboard, end: true },
-  { to: "/url-scan", label: "Quét URL", icon: Globe },
-  { to: "/email-scan", label: "Quét email", icon: Mail },
-  { to: "/history", label: "Lịch sử quét", authOnly: true, icon: History },
-  { to: "/reports", label: "Phản hồi của tôi", authOnly: true, icon: FileText },
-  { to: "/extension", label: "Tiện ích", icon: Puzzle },
-];
 
 // Hỏi /health định kỳ (giống setInterval trong Node). Khi đang offline thì hỏi dày hơn
 // (5 giây) để bật lại backend là giao diện tự nhận ra, không cần F5.
@@ -44,12 +35,15 @@ export function AppLayout() {
   async function handleLogout() { await logout(); navigate("/login"); }
   return <div className="app-shell">
     <header className="app-topbar">
-      <Link to="/" className="brand"><span className="brand-icon"><ShieldCheck size={24} /></span><span><strong>PhishDetect <span className="text-cyan">AI</span></strong><small>Phát hiện dấu hiệu lừa đảo trực tuyến</small></span></Link>
-      <nav className="header-nav" aria-label="Điều hướng nhanh">
-        <NavLink to="/url-scan"><Search size={16} />Quét URL</NavLink>
-        <NavLink to="/email-scan"><Mail size={16} />Email</NavLink>
-        {user && <NavLink to="/history"><History size={16} />Lịch sử</NavLink>}
-        {user?.role === "admin" && <NavLink to="/admin"><ShieldCheck size={16} />Quản trị</NavLink>}
+      <Link to="/" className="brand"><span className="brand-icon"><ShieldCheck size={24} /></span><span><strong>PhishDetect <span className="brand-ai-badge">AI</span></strong><small>Phát hiện dấu hiệu lừa đảo trực tuyến</small></span></Link>
+      <nav className="header-nav" aria-label="Điều hướng chính">
+        <NavLink to="/" end><LayoutDashboard size={16} /><span>Tổng quan</span></NavLink>
+        <NavLink to="/url-scan"><Globe size={16} /><span>Quét URL</span></NavLink>
+        <NavLink to="/email-scan"><Mail size={16} /><span>Quét email</span></NavLink>
+        {user && <NavLink to="/history"><History size={16} /><span>Lịch sử</span></NavLink>}
+        {user && <NavLink to="/reports"><FileText size={16} /><span>Phản hồi</span></NavLink>}
+        <NavLink to="/extension"><Puzzle size={16} /><span>Tiện ích</span></NavLink>
+        {user?.role === "admin" && <NavLink to="/admin"><ShieldAlert size={16} /><span>Quản trị</span></NavLink>}
       </nav>
       <div className="connection-status" title={online === true ? "Dịch vụ PhishDetect sẵn sàng" : online === false ? "Dịch vụ phân tích tạm thời không khả dụng" : "Đang kiểm tra kết nối dịch vụ"}>
         <span className={`status-dot ${online === null ? "pending" : online ? "online" : "offline"}`} />
@@ -57,28 +51,21 @@ export function AppLayout() {
       </div>
       <div className="header-account flex items-center gap-4">
         <div className="hidden sm:block"><RoleBadge role={user?.role ?? "guest"} prefix="Vai trò:" /></div>
-        {user ? <><Link to="/profile" aria-label="Hồ sơ của tôi" className="flex items-center gap-3"><span className="account-avatar">{displayName.slice(0, 2).toUpperCase()}</span><span className="hidden min-[1600px]:block whitespace-nowrap"><strong className="block text-sm max-w-44 truncate">{displayName}</strong><small className="text-xs text-ink-dim">{user.role === "admin" ? "Không gian quản trị" : "Không gian cá nhân"}</small></span></Link><button onClick={handleLogout} aria-label="Đăng xuất" className="md:hidden text-ink-dim p-2"><LogOut size={18} /></button></> : <Link to="/login" className="btn-secondary !py-2 !px-4"><LogIn size={15} />Đăng nhập</Link>}
+        {user ? <><Link to="/profile" aria-label="Hồ sơ của tôi" className="account-profile"><span className="account-avatar">{displayName.slice(0, 2).toUpperCase()}</span><span className="account-name"><strong>{displayName}</strong><small>{user.role === "admin" ? "Không gian quản trị" : "Không gian cá nhân"}</small></span></Link><button onClick={handleLogout} aria-label="Đăng xuất" className="header-logout"><LogOut size={17} /><span>Đăng xuất</span></button></> : <Link to="/login" className="btn-secondary !py-2 !px-4"><LogIn size={15} />Đăng nhập</Link>}
       </div>
     </header>
-    <aside className="app-sidebar">
-      <div className="nav-caption">ĐIỀU HƯỚNG</div>
-      <nav aria-label="Điều hướng chính">
-        {sidebarItems.filter((item) => !item.authOnly || user).map(({ to, label, icon: Icon, end }) => <NavLink key={to} to={to} end={end} className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}><Icon size={18} strokeWidth={1.7} /><span>{label}</span></NavLink>)}
-        {user?.role === "admin" && <NavLink to="/admin" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}><ShieldAlert size={18} strokeWidth={1.7} /><span>Quản trị hệ thống</span><span className="nav-badge danger">ADMIN</span></NavLink>}
-      </nav>
-      <div className="sidebar-bottom">
-        <div className="sidebar-note">
-          <strong>Kiểm tra trước khi tin</strong>
-          <span>Phân tích URL và email để xem những dấu hiệu cần lưu ý trước khi truy cập hoặc phản hồi.</span>
-        </div>
-        {user ? <><NavLink to="/profile" className="nav-link"><UserCircle size={18} />Tài khoản của tôi</NavLink><button onClick={handleLogout} className="nav-link w-full"><LogOut size={18} />Đăng xuất</button></> : <Link to="/register" className="nav-link"><UserCircle size={18} />Tạo tài khoản<ArrowUpRight size={14} className="ml-auto" /></Link>}
-        <div className="sidebar-footer">PhishDetect AI · Bảo vệ trực tuyến</div>
-      </div>
-    </aside>
     <div className="app-body">
       <ThreatTicker />
       {online === false && <div role="alert" className="service-alert">Dịch vụ phân tích đang tạm thời không khả dụng. Trang sẽ tự thử kết nối lại.</div>}
       <main className="page-content"><Outlet /></main>
+      <footer className="app-footer">
+        <div className="footer-grid">
+          <div className="footer-brand"><strong>PhishDetect <span>AI</span></strong><p>Phân tích URL và email để hỗ trợ bạn nhận biết các dấu hiệu cần xác minh trước khi hành động.</p></div>
+          <div><h2>Phân tích</h2><Link to="/url-scan">Quét URL</Link><Link to="/email-scan">Quét email</Link><Link to="/extension">Tiện ích trình duyệt</Link></div>
+          <div><h2>Tài khoản</h2>{user ? <><Link to="/history">Lịch sử quét</Link><Link to="/reports">Phản hồi của tôi</Link><Link to="/profile">Hồ sơ</Link></> : <><Link to="/login">Đăng nhập</Link><Link to="/register">Tạo tài khoản</Link></>}</div>
+        </div>
+        <div className="footer-signature">PHISHDETECT <span>AI</span></div>
+      </footer>
     </div>
   </div>;
 }

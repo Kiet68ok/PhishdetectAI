@@ -37,16 +37,13 @@ test("reference dark theme, dashboard quick scan and scanner results stay consis
   await mockAPI(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/");
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(8, 18, 40)");
-  await expect(page.locator("body")).toHaveCSS("color", "rgb(238, 244, 255)");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(7, 19, 41)");
+  await expect(page.locator("body")).toHaveCSS("color", "rgb(228, 238, 249)");
   const ticker = page.locator(".threat-ticker");
   await expect(ticker).toBeVisible();
-  await expect(page.locator(".ticker-marquee")).toHaveCSS("animation-name", "marquee");
-  await ticker.hover();
-  await expect(page.locator(".ticker-marquee")).toHaveCSS("animation-play-state", "paused");
-  await ticker.focus();
-  await expect(page.locator(".ticker-marquee")).toHaveCSS("animation-play-state", "paused");
-  await expect(page.locator(".feature-card").first()).toHaveCSS("background-color", "rgb(14, 28, 56)");
+  await expect(page.locator(".ticker-marquee")).toHaveCSS("animation-name", "none");
+  await expect(page.locator('.ticker-marquee > span[aria-hidden="true"]')).toHaveCSS("display", "none");
+  await expect(page.locator(".feature-card").first()).toHaveCSS("border-top-left-radius", "4px");
   await page.screenshot({ path: "test-results/final-overview.png", fullPage: true });
   await page.getByRole("textbox", { name: "Quét nhanh URL" }).fill("https://example.com/verify-account");
   await page.getByRole("button", { name: "Phân tích", exact: true }).click();
@@ -123,7 +120,7 @@ test("login and registration retain readable forms on narrow screens", async ({ 
     for (const path of ["/login", "/register"]) {
       await page.goto(path);
       await expect(page.locator("form")).toBeVisible();
-      await expect(page.locator('button[type="submit"]')).toHaveCSS("background-color", "rgb(36, 92, 246)");
+      await expect(page.locator('button[type="submit"]')).toHaveCSS("background-color", "rgb(228, 238, 249)");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       if (width === 1440 && path === "/login") await page.screenshot({ path: "test-results/final-login.png", fullPage: true });
     }

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PhishDetect AI · Bảo vệ trình duyệt</title><link rel="stylesheet" href="popup.css"></head>
+<body>
+  <header>
+    <div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 4.5 6v5c0 4.8 3 7.8 7.5 10 4.5-2.2 7.5-5.2 7.5-10V6L12 3Z"/><path d="m8.5 12 2.3 2.3 4.7-4.7"/></svg></div>
+    <div class="brand"><h1>PhishDetect <span>AI</span></h1><p>Bảo vệ trình duyệt</p></div>
+    <span class="badge">MV3</span>
+  </header>
+  <main>
+    <section class="auto-settings" aria-label="Cài đặt quét tự động">
+      <label class="toggle-row" for="auto-url">
+        <svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18Z"/></svg>
+        <span class="feature-copy"><strong>Tự động quét URL</strong><small id="url-description">Kiểm tra trang web đang mở</small></span>
+        <span class="switch"><input id="auto-url" type="checkbox" role="switch" aria-label="Tự động quét URL" aria-describedby="url-description"><span class="switch-state" aria-hidden="true"><span class="off">TẮT</span><span class="on">BẬT</span></span></span>
+      </label>
+      <label class="toggle-row" for="auto-email">
+        <svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 6 9 7 9-7"/></svg>
+        <span class="feature-copy"><strong>Tự động quét email</strong><small id="email-description">Kiểm tra email trong Gmail</small></span>
+        <span class="switch"><input id="auto-email" type="checkbox" role="switch" aria-label="Tự động quét email" aria-describedby="email-description"><span class="switch-state" aria-hidden="true"><span class="off">TẮT</span><span class="on">BẬT</span></span></span>
+      </label>
+    </section>
+    <p class="permission-note"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg><span>Chỉ quét khi bật và cấp quyền truy cập.</span></p>
+    <section id="email-consent" class="consent" hidden aria-labelledby="email-consent-title">
+      <strong id="email-consent-title">Xác nhận quét email Gmail</strong>
+      <p>Chỉ tiêu đề, người gửi và phần nội dung đọc được của email đang mở được gửi đến PhishDetect/C3. Gmail vẫn sử dụng được trong khi quét. Backend lưu nội dung theo chính sách lưu trữ của máy chủ.</p>
+      <div><button id="confirm-email" type="button">Đồng ý và tiếp tục</button><button id="cancel-email" class="secondary" type="button">Hủy</button></div>
+    </section>
+    <p id="auto-status" class="status" role="status" aria-live="polite"></p>
+    <section id="active-scan" class="active-scan" hidden>
+      <p id="active-target" class="active-target"></p>
+      <p id="auto-message" class="status" role="status" aria-live="polite"></p>
+      <p id="auto-error" class="error" role="alert" hidden></p>
+    </section>
+    <details class="manual-scan utility">
+      <summary><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span>Quét URL thủ công</span></summary>
+      <form id="scan-form">
+        <label for="url">URL cần kiểm tra</label><textarea id="url" rows="2" maxlength="2048" spellcheck="false" placeholder="https://example.com" required></textarea>
+        <p class="privacy">Quét thủ công gửi URL bạn nhập. Quét tự động loại bỏ query/fragment và bỏ qua đường dẫn có thể chứa token. Không thu thập nội dung trang, mật khẩu hoặc cookie.</p>
+        <button id="scan" type="submit">Quét URL này <span aria-hidden="true">↗</span></button>
+      </form>
+    </details>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <p id="error" class="error" role="alert" hidden></p>
+    <section id="result" class="result" hidden aria-labelledby="verdict">
+      <div class="result-heading"><span class="eyebrow">KẾT QUẢ PHÂN TÍCH</span><span id="method" class="method"></span></div>
+      <h2 id="verdict"></h2><p id="meaning" class="meaning"></p>
+      <div class="score"><span>Điểm mô hình</span><strong id="score"></strong></div>
+      <div class="score-track" aria-hidden="true"><div id="score-bar"></div></div>
+      <dl id="facts"></dl>
+      <section id="explanation" class="explanation" hidden><h3>Các yếu tố ảnh hưởng đến kết quả</h3><div id="factors"></div></section>
+      <p id="caveat" class="caveat"></p>
+      <button id="view-details" class="secondary" type="button" hidden>Xem báo cáo trên PhishDetect <span aria-hidden="true">↗</span></button>
+      <details><summary>Chi tiết dữ liệu API</summary><pre id="details"></pre></details>
+    </section>
+    <details class="settings utility"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg><span>Kết nối máy chủ</span></summary><form id="settings-form"><label for="api">PhishDetect API</label><input id="api" type="url" value="https://phishdetectai.duckdns.org" readonly aria-describedby="release-server-note"><button id="check-api" class="secondary" type="button">Kiểm tra kết nối API</button><p id="connection-status" class="status" role="status" aria-live="polite"></p><label for="web">Website PhishDetect</label><input id="web" type="url" value="https://phishdetectai.duckdns.org" readonly><button class="secondary" type="submit">Khôi phục cấu hình mặc định</button><p id="release-server-note">Bản phát hành kết nối trực tiếp máy chủ PhishDetect AI. Không cần chạy localhost, Docker hay cài API key.</p></form></details>
+  </main>
+  <footer>PhishDetect AI <span aria-hidden="true">•</span> Bảo vệ trình duyệt</footer>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

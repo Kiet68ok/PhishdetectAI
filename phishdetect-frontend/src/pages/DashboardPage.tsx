@@ -43,22 +43,23 @@ export function DashboardPage() {
   }, [user, retry]);
 
   return (
-    <div className="p-8 max-w-6xl">
+    <div className="p-8 max-w-6xl home-page">
       <section className="dashboard-hero">
-        {/* Radar chỉ để trang trí (aria-hidden), tự ẩn trên màn hình nhỏ — xem .hero-radar trong index.css */}
-        <div className="hero-radar" aria-hidden="true">
-          <div className="radar-ring r1" /><div className="radar-ring r2" /><div className="radar-ring r3" />
-          <div className="radar-sweep" />
-          <span className="radar-blip b1" /><span className="radar-blip b2" /><span className="radar-blip b3" />
-          <div className="radar-core"><ShieldCheck size={34} strokeWidth={1.8} /></div>
+        {/* Minh họa chỉ mang tính trình bày; không đại diện kết quả hoặc trạng thái quét thực tế. */}
+        <div className="hero-security-art" aria-hidden="true">
+          <span className="hero-orbit hero-orbit-one" />
+          <span className="hero-orbit hero-orbit-two" />
+          <span className="hero-signal hero-signal-one" />
+          <span className="hero-signal hero-signal-two" />
+          <img src="/images/phishdetect-hero-security-3d.png" alt="" />
         </div>
         <div className="hero-content">
         <div className="hero-tags"><span>Phân tích an toàn trực tuyến</span><span>URL và email</span></div>
-        <h1>Phát hiện dấu hiệu <span className="text-gradient">lừa đảo trực tuyến.</span></h1>
+        <h1 className="hero-title-gradient">Phát hiện dấu hiệu<br />lừa đảo trực tuyến.</h1>
         <p className="hero-description">Kiểm tra URL và email đáng ngờ. Xem kết quả phân tích cùng những dấu hiệu cần lưu ý trước khi truy cập hoặc phản hồi.</p>
         <form onSubmit={quickScan} className="hero-scan">
           <Search size={22} strokeWidth={1.7} />
-          <input aria-label="Quét nhanh URL" value={url} onChange={(e) => { setUrl(e.target.value); setScanResult(null); setScanError(null); }} maxLength={2048} required disabled={scanning} placeholder="Nhập URL đáng ngờ (ví dụ: https://example.com/verify-account)" />
+          <input aria-label="Quét nhanh URL" value={url} onChange={(e) => { setUrl(e.target.value); setScanResult(null); setScanError(null); }} maxLength={2048} required disabled={scanning} placeholder="Nhập URL cần phân tích..." />
           <button type="submit" disabled={scanning || !url.trim()} className="btn-primary"><Zap size={16} />{scanning ? "Đang phân tích…" : "Phân tích"}</button>
         </form>
         {scanError && <p role="alert" className="scan-error mt-4 mb-0 max-w-[860px]">{scanError}</p>}
@@ -69,6 +70,12 @@ export function DashboardPage() {
         </div>
       </section>
       {scanResult && <div ref={resultRef} className="dashboard-result" aria-live="polite"><ScanResultPanel key={scanResult.scan_id} result={scanResult} /></div>}
+      <section className="panel home-how-results" aria-labelledby="how-results-heading">
+        <div className="panel-heading"><div><span className="eyebrow">QUY TRÌNH PHÂN TÍCH</span><h2 id="how-results-heading">Cách đọc kết quả</h2></div><ShieldCheck size={18} className="text-cyan" /></div>
+        <div className="how-results-grid">
+          {[{title: "Gửi URL hoặc email", text: "Dán nội dung cần kiểm tra hoặc chọn một ví dụ để bắt đầu."}, {title: "Đọc kết luận và dấu hiệu", text: "Xem mức rủi ro cùng các thông tin giải thích được cung cấp."}, {title: "Tự xác minh trước khi hành động", text: "Không chia sẻ thông tin nhạy cảm chỉ dựa trên một kết quả phân tích."}].map((step, i) => <div key={step.title} className="how-step"><span className="step-number">0{i + 1}</span><div><strong>{step.title}</strong><p>{step.text}</p></div></div>)}
+        </div>
+      </section>
       <div className="dashboard-features">
         {[{ icon: Cpu, to: "/url-scan", title: "Phân tích URL", text: "Dán địa chỉ trang web để xem các tín hiệu rủi ro trước khi truy cập." }, { icon: Layers, to: "/email-scan", title: "Email và liên kết", text: "Đọc các dấu hiệu từ nội dung thư, người gửi và URL được nhúng." }, { icon: Zap, to: user ? "/history" : "/register", title: "Xem lại kết quả", text: "Lưu lịch sử để đối chiếu kết luận, phương pháp phân tích và phản hồi của bạn." }, { icon: Puzzle, to: "/extension", title: "Tiện ích trình duyệt", text: "Nhận cảnh báo khi bạn chủ động bật quét URL hoặc Gmail trên trình duyệt." }].map(({icon: Icon, to, title, text}) => <Link key={title} to={to} className="panel feature-card feature-link"><div className="feature-symbol"><Icon size={24} strokeWidth={1.7} /></div><h2>{title}<ArrowRight size={17} aria-hidden="true" /></h2><p>{text}</p></Link>)}
       </div>
@@ -129,8 +136,8 @@ export function DashboardPage() {
           </div>
         </div>
       )}
-      <div className="panel overflow-hidden"><div className="panel-heading"><h2>Cách đọc kết quả</h2><ShieldCheck size={17} className="text-cyan" /></div>
-        {[{title: "Gửi URL hoặc email", text: "Dán nội dung cần kiểm tra hoặc chọn một ví dụ để bắt đầu."}, {title: "Đọc kết luận và dấu hiệu", text: "Xem mức rủi ro cùng các thông tin giải thích được cung cấp."}, {title: "Tự xác minh trước khi hành động", text: "Không chia sẻ thông tin nhạy cảm chỉ dựa trên một kết quả phân tích."}].map((step, i) => <div key={step.title} className="how-step"><span className="step-number">0{i + 1}</span><div><strong>{step.title}</strong><p>{step.text}</p></div></div>)}
+      <div className="panel browser-extension-panel"><div className="panel-heading"><h2>Tiện ích trình duyệt</h2><Puzzle size={17} className="text-cyan" /></div>
+        <div className="extension-panel-content"><span className="extension-panel-icon"><Puzzle size={29} /></span><div><strong>Cảnh báo trong lúc duyệt web</strong><p>Bật quét chủ động URL hoặc Gmail trong Chrome. Tiện ích chỉ hiển thị cảnh báo, không tự chặn truy cập.</p></div><Link to="/extension" className="btn-secondary">Xem hướng dẫn<ArrowRight size={15} /></Link></div>
       </div>
       </div>
     </div>
