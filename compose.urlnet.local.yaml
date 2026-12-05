@@ -1,0 +1,35 @@
+# Local-only URLNet override.  Use together with compose.yaml; do not use this
+# file for production deployment.
+services:
+  urlnet:
+    build:
+      context: ./urlnet-service
+    image: phishdetect-urlnet:local
+    environment:
+      URLNET_ARTIFACTS_DIR: /opt/urlnet/artifacts-ro
+      URLNET_MODEL: ${URLNET_MODEL:-E240}
+      URLNET_TIMEOUT_SECONDS: ${URLNET_TIMEOUT_SECONDS:-60}
+    volumes:
+      - ./urlnet-service/artifacts:/opt/urlnet/artifacts-ro:ro
+    # Local diagnostic access only; never publish this service externally.
+    ports:
+      - "127.0.0.1:18002:8002"
+    mem_limit: 3g
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 120s
+    restart: unless-stopped
+
+  app:
+    environment:
+      URL_PROVIDER: urlnet
+      URLNET_BASE_URL: http://urlnet:8002
+      URLNET_MODEL: ${URLNET_MODEL:-E240}
+      URLNET_MODEL_REVISION: portable-v2
+      URLNET_TIMEOUT_SECONDS: ${URLNET_TIMEOUT_SECONDS:-60}
+    depends_on:
+      urlnet:
+        condition: service_healthy

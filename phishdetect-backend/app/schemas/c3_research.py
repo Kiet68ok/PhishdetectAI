@@ -1,7 +1,73 @@
 """Validate upstream research responses before they reach the browser."""
+import csv
+import io
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+# The supplied C3 webapp exposes Vietnamese display labels.  PhishDetect's
+# public research API predates that wrapper and uses these canonical values.
+# Convert only this presentation field at the boundary; the model decision,
+# thresholds, scores and metrics are untouched.
+_BATCH_ZONE_ALIASES = {
+    "Hợp lệ": "Legitimate",
+    "Nghi ngờ": "Suspicious",
+    "Độc hại": "Malicious",
+    "Legitimate": "Legitimate",
+    "Suspicious": "Suspicious",
+    "Malicious": "Malicious",
+}
+
+
+def _canonical_batch_zone(value: object) -> str:
+    if not isinstance(value, str) or value not in _BATCH_ZONE_ALIASES:
+        raise ValueError("Unknown C3 batch zone")
+    return _BATCH_ZONE_ALIASES[value]
+
+
+def normalize_batch_evaluation(data: dict) -> dict:
+    """Normalize only recognized C3 batch labels before strict validation.
+
+    Both the aggregate counts and the downloadable prediction CSV are public
+    response fields, so they must use the same canonical labels.  Unknown or
+    mixed duplicate labels remain a failed upstream contract rather than being
+    silently accepted.
+    """
+    normalized = data.copy()
+    zone_counts = data.get("zone_counts")
+    if isinstance(zone_counts, dict):
+        counts: dict[str, object] = {}
+        counts_changed = False
+        for label, count in zone_counts.items():
+            canonical = _canonical_batch_zone(label)
+            if canonical in counts:
+                raise ValueError("Duplicate C3 batch zone")
+            counts[canonical] = count
+            counts_changed = counts_changed or canonical != label
+        if counts_changed:
+            normalized["zone_counts"] = counts
+
+    predictions_csv = data.get("predictions_csv")
+    if isinstance(predictions_csv, str):
+        reader = csv.DictReader(io.StringIO(predictions_csv, newline=""), strict=True)
+        fieldnames = reader.fieldnames
+        if not fieldnames or "zone" not in fieldnames or len(fieldnames) != len(set(fieldnames)):
+            raise ValueError("Invalid C3 prediction CSV")
+        output = io.StringIO(newline="")
+        writer = csv.DictWriter(output, fieldnames=fieldnames, lineterminator="\n", extrasaction="raise")
+        writer.writeheader()
+        predictions_changed = False
+        for row in reader:
+            if None in row or row.get("zone") is None:
+                raise ValueError("Invalid C3 prediction CSV row")
+            original_zone = row["zone"]
+            row["zone"] = _canonical_batch_zone(original_zone)
+            predictions_changed = predictions_changed or row["zone"] != original_zone
+            writer.writerow(row)
+        if predictions_changed:
+            normalized["predictions_csv"] = output.getvalue()
+    return normalized
 
 
 class Payload(BaseModel):

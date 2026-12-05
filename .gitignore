@@ -46,5 +46,10 @@ c3-service/vendor-manifest.json
 c3-service/runtime.env
 c3-service/vendor/*
 
+# Local-only URLNet Portable assets. The supplied checkpoints and encoder stay
+# outside Git; Docker mounts this directory read-only for local inference.
+urlnet-service/artifacts/
+urlnet-service/runtime/
+
 
 .github/.copilot/*

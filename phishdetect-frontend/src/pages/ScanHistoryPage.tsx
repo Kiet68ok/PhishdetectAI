@@ -176,7 +176,7 @@ export function ScanHistoryPage() {
           <div key={item.id} className="p-4 flex items-center gap-4 hover:bg-surface2/60 transition-colors group">
             <input type="checkbox" className="shrink-0" aria-label={`Select scan ${item.id}`} checked={selected.has(item.id)} disabled={deleting !== null} onChange={() => toggleSelection(item.id)} />
             <Link to={`/scan/${item.id}`} state={{ from: returnTo }} className="flex items-center gap-4 flex-1 min-w-0">
-            <ResultPill label={item.result_label} />
+            <ResultPill label={item.result_label} modelVersion={item.model_version} />
             <div className="flex-1 min-w-0">
               <div className="text-sm font-mono text-ink truncate">{item.input_preview}</div>
               <div className="text-xs text-ink-dim mt-0.5">

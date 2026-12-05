@@ -10,6 +10,7 @@ import { errorMessage } from "../api/errors";
 import { scoreNearThreshold } from "../score-format";
 import { C3Decision, C3Factors } from "./C3AnalysisPanel";
 import { URLDecision, URLFactors } from "./URLAnalysisPanel";
+import { URLNetDecision } from "./URLNetAnalysisPanel";
 import "../scan-report.css";
 
 const METHODS: Record<string, string> = { threat_feed: "Bản ghi quét cũ", cache: "Dùng kết quả từ bộ nhớ đệm", ml: "Mô hình phân loại" };
@@ -33,13 +34,16 @@ export function ScanResultPanel({ result, onRescan }: { result: ScanResult; onRe
   const isDemo = result.model_version?.startsWith("mock-") ?? false;
   const isC3 = result.model_version?.startsWith("c3:") ?? false;
   const isURLModel = result.model_version?.startsWith("c3-url:") ?? false;
+  const isURLNet = result.model_version?.startsWith("urlnet:") ?? false;
   const isLegacyRecord = result.detection_method === "threat_feed";
   const emailAnalysis = result.analysis?.provider === "c3" ? result.analysis : null;
   const urlAnalysis = result.analysis?.provider === "c3_url" ? result.analysis : null;
+  const urlnetAnalysis = result.analysis?.provider === "urlnet" ? result.analysis : null;
   const inlineURLFactors = urlAnalysis?.top_factors ?? [];
   const inlineEvidenceReady = isURLModel && inlineURLFactors.length > 0;
   const savedURLAnalysis = explanation?.explanation_data?.analysis?.provider === "c3_url" ? explanation.explanation_data.analysis : urlAnalysis;
-  const scannedContent = result.input_data || urlAnalysis?.url;
+  const savedURLNetAnalysis = explanation?.explanation_data?.analysis?.provider === "urlnet" ? explanation.explanation_data.analysis : urlnetAnalysis;
+  const scannedContent = result.input_data || urlAnalysis?.url || urlnetAnalysis?.url;
   const score = result.confidence_score;
   const roundedAtThreshold = !!urlAnalysis && scoreNearThreshold(score, urlAnalysis.threshold);
   const safe = result.result_label === "safe";
@@ -115,7 +119,8 @@ export function ScanResultPanel({ result, onRescan }: { result: ScanResult; onRe
   let contentLabel = result.scan_type === "url" ? "Phân tích URL" : "Phân tích email";
   let contentPreview = result.scan_type === "url" ? scannedContent : scannedContent?.match(/^Subject:\s*(.*)$/m)?.[1] || "Email";
   if (!contentPreview) contentPreview = "Bản ghi quét đã lưu";
-  const subtitle = isURLModel ? safe ? "Điểm URL thấp hơn ngưỡng quyết định" : "Điểm URL bằng hoặc cao hơn ngưỡng quyết định đã cấu hình."
+  const subtitle = isURLNet ? safe ? "URLNet chưa gắn cờ tại ngưỡng đã cung cấp; đây không phải xác nhận an toàn." : "URLNet đã gắn cờ vì raw margin vượt ngưỡng đã cung cấp."
+    : isURLModel ? safe ? "Điểm URL thấp hơn ngưỡng quyết định" : "Điểm URL bằng hoặc cao hơn ngưỡng quyết định đã cấu hình."
     : isC3 ? safe ? "Không có cờ độc hại tại ngưỡng vận hành này" : "Cascade email đã bật cờ tại ngưỡng vận hành được cấu hình."
     : safe ? "Phân tích được chọn không đưa ra cảnh báo cho nội dung này." : "Hãy kiểm tra nội dung trước khi chia sẻ thông tin nhạy cảm.";
 
@@ -130,14 +135,14 @@ export function ScanResultPanel({ result, onRescan }: { result: ScanResult; onRe
       <div className="report-verdict">
         <div className="report-verdict-icon"><VerdictIcon size={33} strokeWidth={1.6} /></div>
         <div className="report-verdict-copy">
-          <div className="report-verdict-badges"><ResultPill label={result.result_label} /><span>Mức rủi ro · <RiskBadge level={result.risk_level} /></span></div>
-          <h2>{HEADLINES[result.result_label]}</h2>
+          <div className="report-verdict-badges"><ResultPill label={result.result_label} modelVersion={result.model_version} /><span>Mức rủi ro · <RiskBadge level={result.risk_level} /></span></div>
+          <h2>{isURLNet ? safe ? "URLNet chưa gắn cờ phishing" : "URLNet đã gắn cờ phishing" : HEADLINES[result.result_label]}</h2>
           <p>{subtitle}</p>
         </div>
       </div>
       <div className="report-score">
         <svg viewBox="0 0 152 100" aria-hidden="true"><path className="report-score-track" d="M 14 83 A 62 62 0 1 1 138 83" pathLength="100" /><path className="report-score-value" d="M 14 83 A 62 62 0 1 1 138 83" pathLength="100" strokeDasharray={`${Math.max(0, Math.min(1, score)) * 100} 100`} /></svg>
-        <div className={`c3-score report-score-number ${roundedAtThreshold ? "approximate-score" : ""}`}><small>{isLegacyRecord ? "ĐIỂM LỊCH SỬ" : isDemo ? "ĐIỂM DEMO" : "ĐIỂM MÔ HÌNH"}</small><strong title={String(score)}>{roundedAtThreshold ? "≈ " : ""}{score.toFixed(4)}</strong><span>{isLegacyRecord ? "Kết quả đã ghi nhận" : isURLModel ? "Đầu ra kênh URL" : isC3 ? "Đầu ra cascade" : "Đầu ra quy tắc"}</span></div>
+        <div className={`c3-score report-score-number ${roundedAtThreshold ? "approximate-score" : ""}`}><small>{isLegacyRecord ? "ĐIỂM LỊCH SỬ" : isDemo ? "ĐIỂM DEMO" : "ĐIỂM MÔ HÌNH"}</small><strong title={String(score)}>{roundedAtThreshold ? "≈ " : ""}{score.toFixed(4)}</strong><span>{isLegacyRecord ? "Kết quả đã ghi nhận" : isURLNet ? "Hiển thị sigmoid · không phải xác suất" : isURLModel ? "Đầu ra kênh URL" : isC3 ? "Đầu ra cascade" : "Đầu ra quy tắc"}</span></div>
         <div className="report-score-bounds"><span>0.0</span><span>1.0</span></div>
       </div>
     </div>
@@ -153,7 +158,7 @@ export function ScanResultPanel({ result, onRescan }: { result: ScanResult; onRe
     <section className="result-tab-panel report-overview" hidden={tab !== "overview"} role="tabpanel" id={`${panelId}-overview`} aria-labelledby={`${panelId}-tab-overview`} tabIndex={0}>
       <div className="report-overview-grid">
         <div className="report-decision">
-          {emailAnalysis ? <C3Decision analysis={emailAnalysis} /> : urlAnalysis ? <URLDecision analysis={urlAnalysis} /> : <div className="report-method-summary"><h3>{isDemo ? "Kết quả từ quy tắc demo" : "Kết luận đã lưu"}</h3><p>{isDemo ? "Bộ quy tắc đã tính điểm dựa trên các tín hiệu đầu vào. Mở mục Bằng chứng để xem các đóng góp đã ghi nhận." : "Thông tin chi tiết về quyết định không có trong bản ghi này. Kết luận ban đầu và phiên bản mô hình được hiển thị ở trên."}</p></div>}
+          {emailAnalysis ? <C3Decision analysis={emailAnalysis} /> : urlAnalysis ? <URLDecision analysis={urlAnalysis} /> : urlnetAnalysis ? <URLNetDecision analysis={urlnetAnalysis} /> : <div className="report-method-summary"><h3>{isDemo ? "Kết quả từ quy tắc demo" : "Kết luận đã lưu"}</h3><p>{isDemo ? "Bộ quy tắc đã tính điểm dựa trên các tín hiệu đầu vào. Mở mục Bằng chứng để xem các đóng góp đã ghi nhận." : "Thông tin chi tiết về quyết định không có trong bản ghi này. Kết luận ban đầu và phiên bản mô hình được hiển thị ở trên."}</p></div>}
         </div>
         <aside className="report-next-step"><span className="report-section-kicker">BẠN NÊN LÀM GÌ?</span><h3>{safe ? "Vẫn cần xem xét ngữ cảnh" : "Tạm dừng và xác minh"}</h3><p>{safe ? "Kết quả rủi ro thấp chỉ là một dấu hiệu. Hãy kiểm tra người gửi và địa chỉ đích trước khi chia sẻ thông tin." : result.scan_type === "url" ? "Không nhập mật khẩu hoặc thông tin thanh toán trước khi xác minh địa chỉ đích." : "Xác minh người gửi trước khi mở liên kết, chia sẻ thông tin đăng nhập hoặc chuyển tiền."}</p><div><Check size={15} /><span>{safe ? "Dùng dấu trang đáng tin cậy cho các tài khoản quan trọng." : "Liên hệ tổ chức qua một kênh đã biết và đáng tin cậy."}</span></div><div><Check size={15} /><span>{user ? "Xem bằng chứng và báo cáo nếu kết luận chưa chính xác." : "Đăng nhập trước khi quét để lưu kết quả và xem bằng chứng."}</span></div>{user && <button type="button" className="report-evidence-link no-print" onClick={() => setTab("evidence")}>Xem bằng chứng <ArrowUpRight size={15} /></button>}</aside>
       </div>
@@ -164,7 +169,7 @@ export function ScanResultPanel({ result, onRescan }: { result: ScanResult; onRe
       {!user && !inlineEvidenceReady ? <div className="report-evidence-state"><LockKeyhole size={24} /><h3>Đăng nhập để xem bằng chứng quét</h3><p>Đăng nhập rồi thực hiện lượt quét mới để lưu phần giải thích vào lịch sử.</p><Link to="/login" className="btn-secondary">Đăng nhập</Link></div> : <>
         {evidencePending && <div className="report-evidence-state"><LoadingSpinner label="Đang tải phần giải thích..." /><p>Kết luận đã có. Phần giải thích đã ghi nhận sẽ hiển thị tại đây.</p></div>}
         {explanationError && <div role="alert" className="report-evidence-state"><AlertTriangle size={23} /><h3>Không thể tải phần giải thích</h3><p>{explanationError}</p><button className="btn-secondary" onClick={() => setRetry(n => n + 1)}>Thử lại</button></div>}
-        {evidenceReady && explanation!.explanation_data && (explanation!.explanation_data.c3_explanation ? <C3Factors explanation={explanation!.explanation_data.c3_explanation} /> : isURLModel ? <URLFactors analysis={savedURLAnalysis} factors={explanation!.explanation_data.top_factors ?? savedURLAnalysis?.top_factors ?? []} baseValue={explanation!.explanation_data.base_value ?? savedURLAnalysis?.base_value} cached={explanation!.explanation_data.served_from_cache || result.detection_method === "cache"} /> : <div className="report-rule-evidence"><h3>{isDemo ? "Các đóng góp từ quy tắc demo" : "Bằng chứng quy tắc đã ghi nhận"}</h3>{explanation!.explanation_data.served_from_cache && <p className="report-muted">Dùng kết quả từ bộ nhớ đệm — đây là các dấu hiệu đã ghi nhận khi URL được phân tích lần đầu.</p>}{!(explanation!.explanation_data.top_factors?.length) && <p>Không ghi nhận dấu hiệu rủi ro nào góp phần vào kết quả.</p>}{(explanation!.explanation_data.top_factors ?? []).map(f => <div className="report-rule-factor" key={f.feature}><span>{f.feature === "uses_https" && isDemo ? "Không sử dụng HTTPS" : f.feature}</span><strong className={f.shap_value >= 0 ? "text-danger" : "text-safe"}>{f.shap_value >= 0 ? "+" : ""}{f.shap_value.toFixed(3)}</strong><div><i style={{ width: `${Math.min(100, Math.abs(f.shap_value) * 100)}%`, background: f.shap_value >= 0 ? "rgb(var(--danger))" : "rgb(var(--safe))" }} /></div></div>)}</div>)}
+        {evidenceReady && explanation!.explanation_data && (explanation!.explanation_data.c3_explanation ? <C3Factors explanation={explanation!.explanation_data.c3_explanation} /> : isURLModel ? <URLFactors analysis={savedURLAnalysis} factors={explanation!.explanation_data.top_factors ?? savedURLAnalysis?.top_factors ?? []} baseValue={explanation!.explanation_data.base_value ?? savedURLAnalysis?.base_value} cached={explanation!.explanation_data.served_from_cache || result.detection_method === "cache"} /> : isURLNet && savedURLNetAnalysis ? <URLNetDecision analysis={savedURLNetAnalysis} cached={explanation!.explanation_data.served_from_cache || result.detection_method === "cache"} /> : <div className="report-rule-evidence"><h3>{isDemo ? "Các đóng góp từ quy tắc demo" : "Bằng chứng quy tắc đã ghi nhận"}</h3>{explanation!.explanation_data.served_from_cache && <p className="report-muted">Dùng kết quả từ bộ nhớ đệm — đây là các dấu hiệu đã ghi nhận khi URL được phân tích lần đầu.</p>}{!(explanation!.explanation_data.top_factors?.length) && <p>Không ghi nhận dấu hiệu rủi ro nào góp phần vào kết quả.</p>}{(explanation!.explanation_data.top_factors ?? []).map(f => <div className="report-rule-factor" key={f.feature}><span>{f.feature === "uses_https" && isDemo ? "Không sử dụng HTTPS" : f.feature}</span><strong className={f.shap_value >= 0 ? "text-danger" : "text-safe"}>{f.shap_value >= 0 ? "+" : ""}{f.shap_value.toFixed(3)}</strong><div><i style={{ width: `${Math.min(100, Math.abs(f.shap_value) * 100)}%`, background: f.shap_value >= 0 ? "rgb(var(--danger))" : "rgb(var(--safe))" }} /></div></div>)}</div>)}
         {inlineEvidenceReady && !evidenceReady && <URLFactors analysis={urlAnalysis} factors={inlineURLFactors} baseValue={urlAnalysis?.base_value} cached={result.detection_method === "cache"} />}
         {!explanationError && explanation && (explanation.status === "failed" || (explanation.status === "completed" && !explanation.explanation_data)) && <div className="report-evidence-state"><AlertTriangle size={24} /><h3>Chưa có phần giải thích</h3><p>Kết luận đã được lưu nhưng hiện chưa thể tải phần giải thích.</p><button className="btn-secondary" onClick={() => setRetry(n => n + 1)}>Thử lại</button></div>}
       </>}

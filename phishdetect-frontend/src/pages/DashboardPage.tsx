@@ -112,7 +112,7 @@ export function DashboardPage() {
                   </div>
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
-                  <ResultPill label={item.result_label} />
+                  <ResultPill label={item.result_label} modelVersion={item.model_version} />
                   <ChevronRight size={15} className="text-ink-dim/50 group-hover:text-cyan transition-colors" />
                 </div>
               </Link>

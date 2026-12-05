@@ -168,6 +168,33 @@ class ResearchContractTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(HTTPException) as ctx: await research.evaluate(UploadFile(io.BytesIO(b"body\nhello")), "c3-ft")
             self.assertEqual(ctx.exception.status_code, 502)
 
+    async def test_evaluation_normalizes_teacher_vietnamese_zone_labels(self):
+        data = {"meta": {"n": 3, "n_stage2": 2, "ms_total": 3.0, "ms_per_email": 1.0},
+                "zone_counts": {"Hợp lệ": 1, "Nghi ngờ": 1, "Độc hại": 1},
+                "predictions_csv": "zone,score\nHợp lệ,0.1\nNghi ngờ,0.7\nĐộc hại,0.9\n",
+                "n_labeled": 3, "n_pos": 2, "n_neg": 1,
+                "metrics": {"alpha=1%": {"recall": 1.0, "fpr": 0.0, "fp": 0, "fn": 0, "mcc": 1.0}}}
+        with patch.object(research, "request_c3", AsyncMock(return_value=data)):
+            result = await research.evaluate(UploadFile(io.BytesIO(b"body,label\nhello,0\nverify,1\nnotice,1\n")), "c3-ft")
+        self.assertEqual(result["zone_counts"], {"Legitimate": 1, "Suspicious": 1, "Malicious": 1})
+        self.assertEqual(result["predictions_csv"].splitlines()[1], "Legitimate,0.1")
+        self.assertEqual(result["metrics"], data["metrics"])
+
+    async def test_evaluation_rejects_unknown_or_mixed_duplicate_zone_labels(self):
+        baseline = {"meta": {"n": 1, "n_stage2": 0, "ms_total": 1.0, "ms_per_email": 1.0},
+                    "zone_counts": {"Hợp lệ": 1}, "predictions_csv": "zone,score\nHợp lệ,0.1\n"}
+        invalid = [
+            {**baseline, "zone_counts": {"Không rõ": 1}},
+            {**baseline, "zone_counts": {"Hợp lệ": 1}, "predictions_csv": "zone,score\nKhông rõ,0.1\n"},
+            {**baseline, "meta": {**baseline["meta"], "n": 2}, "zone_counts": {"Hợp lệ": 1, "Legitimate": 1},
+             "predictions_csv": "zone,score\nHợp lệ,0.1\nLegitimate,0.2\n"},
+        ]
+        for payload in invalid:
+            with self.subTest(payload=payload), patch.object(research, "request_c3", AsyncMock(return_value=payload)):
+                with self.assertRaises(HTTPException) as ctx:
+                    await research.evaluate(UploadFile(io.BytesIO(b"body\nhello\n")), "c3-ft")
+                self.assertEqual(ctx.exception.status_code, 502)
+
     async def test_reproduction_preserves_correct_strict_metric_key(self):
         stat = {"mean": None, "sd": None, "reported": None}
         row = {"model": "C3-FT-Casc", "seeds": 5, "all_match": True, **{key: stat for key in ("mcc", "recall@1%", "fpr@1%", "recall@0.1%")}}

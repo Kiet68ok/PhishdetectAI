@@ -25,8 +25,9 @@ from app.schemas.scan import (
     EmailScanRequest, GuestScanViewOut, GuestScanViewRequest,
     ScanResultOut, ShapExplanationOut, URLScanRequest,
 )
-from app.services import c3_service, url_model_service
+from app.services import c3_service, url_model_service, urlnet_model_service
 from app.services.cache_service import get_cached_url_result, set_cached_url_result
+from app.services.urlnet_cache_service import get_cached_urlnet_result, set_cached_urlnet_result
 from app.services.result_service import stored_score
 
 router = APIRouter(prefix="/api", tags=["scan"])
@@ -34,6 +35,8 @@ router = APIRouter(prefix="/api", tags=["scan"])
 
 @router.get("/url-engine")
 async def url_engine():
+    if settings.URL_PROVIDER == "urlnet":
+        return await urlnet_model_service.connection_status()
     return await url_model_service.connection_status()
 
 
@@ -111,36 +114,57 @@ async def check_url(
     source = _client_source(request)
     analysis = None
 
-    cached = await get_cached_url_result(payload.url)
-    if cached:
-        label = ResultLabel(cached["label"])
-        confidence = cached["confidence"]
-        risk = RiskLevel(cached["risk_level"])
-        method, model_version = DetectionMethod.cache, cached.get("model_version")
-        # Reuse the original model output and TreeSHAP factors on a cache hit.
-        analysis = cached.get("analysis")
-        shap_payload = cached["explanation"]
-        shap_payload["served_from_cache"] = True
+    if settings.URL_PROVIDER == "urlnet":
+        cached = await get_cached_urlnet_result(payload.url)
+        if cached:
+            label = ResultLabel(cached["label"])
+            confidence = cached["confidence"]
+            risk = RiskLevel(cached["risk_level"])
+            method, model_version = DetectionMethod.cache, cached.get("model_version")
+            analysis = cached["analysis"]
+            shap_payload = {"explainer_type": "urlnet_decision", "schema_version": 1,
+                            "analysis": analysis, "served_from_cache": True}
+        else:
+            url_prediction = await urlnet_model_service.predict_url(payload.url)
+            label = ResultLabel.phishing if url_prediction["flagged"] else ResultLabel.safe
+            risk = RiskLevel.high if url_prediction["flagged"] else RiskLevel.low
+            confidence = url_prediction["sigmoid_score"]
+            method = DetectionMethod.ml
+            model_version = f"urlnet:{url_prediction['model']}:{url_prediction['model_revision']}"
+            analysis = urlnet_model_service.public_analysis(url_prediction)
+            shap_payload = {"explainer_type": "urlnet_decision", "schema_version": 1, "analysis": analysis}
+            await set_cached_urlnet_result(payload.url, {"label": label.value, "confidence": confidence,
+                "risk_level": risk.value, "model_version": model_version, "analysis": analysis})
     else:
-        url_prediction = await url_model_service.predict_url(payload.url)
-        label = ResultLabel.phishing if url_prediction["is_phishing"] else ResultLabel.safe
-        risk = RiskLevel.high if url_prediction["is_phishing"] else RiskLevel.low
-        confidence = url_prediction["risk_score"]
-        method = DetectionMethod.ml
-        model_version = f"c3-url:{url_prediction['details']['model_revision']}"
-        analysis = url_model_service.public_analysis(url_prediction)
-        details = url_prediction["details"]
-        shap_payload = {"explainer_type": "url_xgboost_treeshap", "schema_version": 1,
-            "analysis": {**analysis, "features": details["features"]},
-            "top_factors": details["top_factors"], "base_value": details["base_value"]}
-        await set_cached_url_result(payload.url, {"label": label.value, "confidence": confidence,
-            "risk_level": risk.value, "model_version": model_version, "analysis": analysis, "explanation": shap_payload})
-
-    analysis = {
-        **(analysis or {}),
-        "top_factors": shap_payload.get("top_factors", []),
-        "base_value": shap_payload.get("base_value"),
-    }
+        cached = await get_cached_url_result(payload.url)
+        if cached:
+            label = ResultLabel(cached["label"])
+            confidence = cached["confidence"]
+            risk = RiskLevel(cached["risk_level"])
+            method, model_version = DetectionMethod.cache, cached.get("model_version")
+            # Reuse the original model output and TreeSHAP factors on a cache hit.
+            analysis = cached.get("analysis")
+            shap_payload = cached["explanation"]
+            shap_payload["served_from_cache"] = True
+        else:
+            url_prediction = await url_model_service.predict_url(payload.url)
+            label = ResultLabel.phishing if url_prediction["is_phishing"] else ResultLabel.safe
+            risk = RiskLevel.high if url_prediction["is_phishing"] else RiskLevel.low
+            confidence = url_prediction["risk_score"]
+            method = DetectionMethod.ml
+            model_version = f"c3-url:{url_prediction['details']['model_revision']}"
+            analysis = url_model_service.public_analysis(url_prediction)
+            details = url_prediction["details"]
+            shap_payload = {"explainer_type": "url_xgboost_treeshap", "schema_version": 1,
+                "analysis": {**analysis, "features": details["features"]},
+                "top_factors": details["top_factors"], "base_value": details["base_value"]}
+            await set_cached_url_result(payload.url, {"label": label.value, "confidence": confidence,
+                "risk_level": risk.value, "model_version": model_version, "analysis": analysis, "explanation": shap_payload})
+        analysis = {
+            **(analysis or {}),
+            "top_factors": shap_payload.get("top_factors", []),
+            "base_value": shap_payload.get("base_value"),
+        }
 
     processing_time_ms = _elapsed_ms(start)
 
@@ -189,6 +213,13 @@ def _shareable_analysis(scan: ScanHistory, explanation: ShapExplanation | None) 
     if not isinstance(analysis, dict):
         return None
     if scan.scan_type == ScanType.url:
+        if analysis.get("provider") == "urlnet":
+            allowed = {
+                "provider", "score_kind", "scope", "calibrated", "fetches_url", "model", "model_revision",
+                "note", "url", "flagged", "raw_margin", "decision_threshold", "risk_score", "threshold",
+                "score_type", "limits", "scheme",
+            }
+            return {key: analysis[key] for key in allowed if key in analysis} or None
         allowed = {
             "provider", "score_kind", "scope", "threshold", "calibrated",
             "model", "model_revision", "note", "explanation_units",

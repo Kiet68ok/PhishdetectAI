@@ -14,7 +14,7 @@ from app.api.deps import require_admin
 from app.api.rate_limit import enforce_scan_rate_limit
 from app.core.config import settings
 from app.services.c3_service import request_c3
-from app.schemas.c3_research import Evaluation, ModelInfo, Reproduction
+from app.schemas.c3_research import Evaluation, ModelInfo, Reproduction, normalize_batch_evaluation
 
 router = APIRouter(prefix="/api/admin/c3", tags=["C3 research"], dependencies=[Depends(require_admin)])
 MAX_CSV_BYTES = 30 * 1024 * 1024
@@ -67,8 +67,9 @@ async def evaluate(file: UploadFile = File(...), model: Literal["c3-ft", "c3"] =
     data = await request_c3("POST", "/api/evaluate", timeout=settings.C3_RESEARCH_TIMEOUT_SECONDS,
                             data={"model": model}, files={"file": ("evaluation.csv", content, "text/csv")})
     try:
+        data = normalize_batch_evaluation(data)
         validated = Evaluation.model_validate(data)
-    except ValidationError:
+    except (ValidationError, ValueError):
         raise HTTPException(502, "C3-Phish returned an incomplete evaluation.") from None
     if validated.meta.n != n or validated.meta.n_stage2 > n or sum(validated.zone_counts.values()) != n:
         raise HTTPException(502, "C3-Phish returned an incomplete evaluation.")

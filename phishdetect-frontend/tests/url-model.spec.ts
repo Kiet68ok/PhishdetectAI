@@ -10,7 +10,9 @@ const analysis = {
   note: "A URL-channel score at a local threshold; not a calibrated phishing probability or full email-cascade result.",
 };
 const result = { scan_id: id, scan_type: "url", result_label: "phishing", confidence_score: analysis.risk_score, risk_level: "high", detection_method: "ml", model_version: "c3-url:fixture", processing_time_ms: 19, created_at: "2026-10-09T10:30:00Z", shap_status: "completed", input_data: analysis.url, can_feedback: true, analysis };
-async function setup(page: Page, signedIn = true, scanResult = result) {
+async function setup(page: Page, signedIn = true, scanResult: Record<string, unknown> = result) {
+  const analysisProvider = (scanResult.analysis as { provider?: unknown } | undefined)?.provider;
+  const urlProvider = analysisProvider === "urlnet" ? "urlnet" : "c3_url";
   if (signedIn) await page.addInitScript(() => localStorage.setItem("phishdetect_refresh_token", "url-model-ui-fixture"));
   await page.route("**/health", r => r.fulfill({ json: { status: "ok" } }));
   await page.route("**/api/**", route => {
@@ -19,7 +21,7 @@ async function setup(page: Page, signedIn = true, scanResult = result) {
     let json: unknown = {};
     if (path.endsWith("/refresh")) json = { access_token: "fixture-access" };
     else if (path.endsWith("/me")) json = { id: "fixture-user", username: "URL reviewer", email: "reviewer@example.com", role: "user", status: "active" };
-    else if (path === "/api/url-engine") json = { provider: "c3_url", default_model: "c3-url", status: "ready", message: "The trained URL channel is connected." };
+    else if (path === "/api/url-engine") json = { provider: urlProvider, default_model: urlProvider === "urlnet" ? "E240" : "c3-url", status: "ready", message: "The configured URL model is connected." };
     else if (path === "/api/check-url" || path.startsWith("/api/scan/")) json = scanResult;
     else if (path.startsWith("/api/explain/")) json = { scan_id: id, status: "completed", explanation_data: { analysis, top_factors: analysis.top_factors, base_value: analysis.base_value } };
     else if (path === "/api/history") json = { items: [{ ...result, id, source: "web", input_preview: result.input_data }], total: 1, page: 1, page_size: 20 };
@@ -173,4 +175,35 @@ test("history date filters use local day boundaries and selected deletion uses o
   await page.getByRole("button", { name: "Xóa mục đã chọn" }).click();
   await expect(page.getByText("Không có lượt quét phù hợp", { exact: true })).toBeVisible();
   expect(removed).toEqual([id]);
+});
+
+test("URLNet presents its saved binary decision without invented TreeSHAP evidence", async ({ page }) => {
+  const urlnetAnalysis = {
+    provider: "urlnet", scope: "url_only", score_kind: "logit_margin", calibrated: false,
+    fetches_url: false, model: "E240", model_revision: "portable-v2", inference_fingerprint: "a".repeat(64),
+    url: "https://fixture.invalid/account-check", flagged: false, raw_margin: -2.9922924041748047,
+    decision_threshold: 1.6048879623413086, risk_score: 0.04777529375093794, threshold: 1.6048879623413086,
+    score_type: "logit1_minus_logit0_not_probability", limits: { char_cut: false, word_cut: false, subword_cut: false },
+    scheme: "https", note: "Fixture only: URLNet analyses the submitted URL string and does not visit its destination.",
+  };
+  const urlnetResult = {
+    ...result, input_data: urlnetAnalysis.url, result_label: "safe", risk_level: "low", confidence_score: urlnetAnalysis.risk_score,
+    model_version: "urlnet:E240:portable-v2", analysis: urlnetAnalysis,
+  };
+  await setup(page, true, urlnetResult);
+  await page.goto("/url-scan");
+  await expect(page.getByText("Đã kết nối", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /URLNet/ })).toBeVisible();
+  await expect(page.getByText("Kênh URL C3", { exact: true })).toHaveCount(0);
+  await page.getByRole("textbox", { name: "URL cần kiểm tra" }).fill(urlnetAnalysis.url);
+  await page.getByRole("button", { name: "Phân tích URL", exact: true }).click();
+
+  await expect(page.getByText("URLNET: CHƯA GẮN CỜ", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "URLNet chưa gắn cờ phishing" })).toBeVisible();
+  const overview = page.locator(".result-tab-panel:not([hidden])");
+  await expect(overview.getByText("URLNet đưa ra quyết định như thế nào?", { exact: true })).toBeVisible();
+  await expect(overview.locator(".evidence-meter-caption")).toContainText("URLNet chưa gắn cờ phishing.");
+  await expect(overview.locator(".evidence-partial-note")).toContainText("không phải xác suất phishing đã hiệu chuẩn");
+  await expect(overview.locator(".evidence-disclosure")).toContainText("không có TreeSHAP");
+  await expect(page.locator(".url-factors")).toHaveCount(0);
 });

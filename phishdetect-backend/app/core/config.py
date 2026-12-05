@@ -51,7 +51,9 @@ class Settings(BaseSettings):
 
     # Server-to-server C3-Phish integration. Empty URL fails explicitly.
     EMAIL_PROVIDER: Literal["c3"] = "c3"
-    URL_PROVIDER: Literal["c3_url"] = "c3_url"
+    # URL inference is independent from the C3 email cascade.  Keep the C3
+    # URL channel selectable for local rollback while URLNet is evaluated.
+    URL_PROVIDER: Literal["c3_url", "urlnet"] = "c3_url"
     C3_BASE_URL: str = ""
     C3_API_KEY: str = ""
     C3_MODEL: Literal["c3-ft", "c3"] = "c3-ft"
@@ -59,6 +61,14 @@ class Settings(BaseSettings):
     C3_TIMEOUT_SECONDS: float = Field(default=60, ge=1, le=90)
     C3_RESEARCH_TIMEOUT_SECONDS: float = Field(default=600, ge=1, le=600)
     C3_MAX_EML_BYTES: int = Field(default=5 * 1024 * 1024, ge=1, le=5 * 1024 * 1024)
+
+    # URLNet is a separate, local-only model service.  Its raw margin is not a
+    # calibrated probability; callers receive both the original threshold and
+    # an explicitly labelled sigmoid display value.
+    URLNET_BASE_URL: str = ""
+    URLNET_MODEL: Literal["E240", "C120"] = "E240"
+    URLNET_MODEL_REVISION: str = Field(default="portable-v2", max_length=30, pattern=r"^[A-Za-z0-9._-]+$")
+    URLNET_TIMEOUT_SECONDS: float = Field(default=60, ge=1, le=90)
 
     # Threat feeds (SRS SI-3)
     OPENPHISH_FEED_URL: str = "https://openphish.com/feed.txt"

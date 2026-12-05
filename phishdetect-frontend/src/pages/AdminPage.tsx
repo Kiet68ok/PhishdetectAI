@@ -285,7 +285,7 @@ function GlobalHistoryTab() {
           <div key={item.id}>
             <button onClick={() => toggleExpand(item.id)} className="w-full p-4 flex items-center gap-4 hover:bg-surface2/60 transition-colors text-left">
               {expanded === item.id ? <ChevronDown size={15} className="text-ink-dim shrink-0" /> : <ChevronRight size={15} className="text-ink-dim shrink-0" />}
-              <ResultPill label={item.result_label} />
+              <ResultPill label={item.result_label} modelVersion={item.model_version} />
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-mono text-ink truncate">{item.input_preview}</div>
                 <div className="text-xs text-ink-dim mt-0.5">

@@ -30,6 +30,11 @@ export function UrlScanPage() {
     return () => { active = false; };
   }, [attempt]);
   const connected = engine?.status === "ready";
+  const isURLNet = engine?.provider === "urlnet";
+  const engineTitle = checking ? "Dịch vụ phân tích URL" : isURLNet ? "URLNet" : "Kênh URL C3";
+  const engineLabel = connected
+    ? isURLNet ? "Phân tích URL · URLNet chuỗi ký tự đã huấn luyện" : "Phân tích URL · Kênh XGBoost đã huấn luyện"
+    : "Phân tích URL · Kiểm tra kết nối mô hình";
 
   async function runScan(target: string) {
     if (isLoading) return;
@@ -62,11 +67,11 @@ export function UrlScanPage() {
 
       <div className="url-engine-card">
         <div className="engine-emblem"><Cpu size={25} /></div>
-        <div className="engine-description"><span className="eyebrow">PHÂN TÍCH URL</span><h2>Kênh URL C3<span className={`engine-state ${connected ? "connected" : ""}`}>{checking ? "Đang kiểm tra kết nối" : connected ? "Đã kết nối" : "Chưa kết nối"}</span></h2><p>{checking ? "Đang kiểm tra dịch vụ phân tích URL..." : engine?.message || "Mỗi kết quả cho biết phương pháp tạo ra kết luận."}</p>{!checking && !connected && <p>Dịch vụ mô hình hiện không khả dụng. Để quét URL, cần kết nối dịch vụ C3 đã cấu hình.</p>}</div>
+        <div className="engine-description"><span className="eyebrow">PHÂN TÍCH URL</span><h2>{engineTitle}<span className={`engine-state ${connected ? "connected" : ""}`}>{checking ? "Đang kiểm tra kết nối" : connected ? "Đã kết nối" : "Chưa kết nối"}</span></h2><p>{checking ? "Đang kiểm tra dịch vụ phân tích URL..." : engine?.message || "Mỗi kết quả cho biết phương pháp tạo ra kết luận."}</p>{!checking && !connected && <p>Dịch vụ mô hình URL hiện không khả dụng. Hãy kiểm tra kết nối dịch vụ đã cấu hình.</p>}</div>
         <button type="button" className="btn-secondary" disabled={checking || isLoading} onClick={() => setAttempt(n => n + 1)} aria-label="Làm mới kết nối mô hình URL"><RefreshCw size={15} />Làm mới kết nối</button>
       </div>
 
-      <ScanWorkspace result={result} loading={isLoading} error={error} engineLabel={connected ? "Phân tích URL · Kênh XGBoost đã huấn luyện" : "Phân tích URL · Kiểm tra kết nối mô hình"}>
+      <ScanWorkspace result={result} loading={isLoading} error={error} engineLabel={engineLabel}>
       <form onSubmit={handleSubmit} className="flex gap-2 mb-4">
         <div className="relative flex-1">
           <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-dim" />

@@ -1,0 +1,82 @@
+# Isolated local integration environment for URLNet. Run with:
+# docker compose -p phishdetect-urlnet-test -f compose.urlnet.test.yaml up --build
+# It owns different containers, network and named volumes from compose.yaml.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: urlnet_test
+      POSTGRES_PASSWORD: urlnet_test
+      POSTGRES_DB: phishdetect_urlnet_test
+    volumes:
+      - urlnet_test_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U urlnet_test -d phishdetect_urlnet_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  urlnet:
+    build:
+      context: ./urlnet-service
+    image: phishdetect-urlnet:local
+    environment:
+      URLNET_ARTIFACTS_DIR: /opt/urlnet/artifacts-ro
+      URLNET_MODEL: E240
+      URLNET_TIMEOUT_SECONDS: "60"
+    volumes:
+      - ./urlnet-service/artifacts:/opt/urlnet/artifacts-ro:ro
+    mem_limit: 3g
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 120s
+
+  app:
+    build:
+      context: .
+    image: phishdetect-urlnet-test:local
+    environment:
+      DATABASE_URL: postgresql://urlnet_test:urlnet_test@postgres:5432/phishdetect_urlnet_test
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET_KEY: urlnet-test-only-not-for-production
+      ENV: urlnet-test
+      EMAIL_PROVIDER: c3
+      C3_BASE_URL: http://c3-disabled:8001
+      URL_PROVIDER: urlnet
+      URLNET_BASE_URL: http://urlnet:8002
+      URLNET_MODEL: E240
+      URLNET_MODEL_REVISION: portable-v2
+      URLNET_TIMEOUT_SECONDS: "60"
+      PHISHTANK_ENABLED: "false"
+      # Prevent the test scheduler from contacting public threat feeds.
+      OPENPHISH_FEED_URL: http://127.0.0.1:9/disabled
+      FRONTEND_DIST: /app/frontend_dist
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      urlnet:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:18020:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 45s
+
+volumes:
+  urlnet_test_postgres_data:

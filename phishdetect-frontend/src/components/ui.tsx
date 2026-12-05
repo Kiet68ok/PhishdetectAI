@@ -105,7 +105,12 @@ export function EmptyState({ icon, title, hint }: { icon?: ReactNode; title: str
   );
 }
 
-export function ResultPill({ label }: { label: ResultLabel }) {
+export function ResultPill({ label, modelVersion }: { label: ResultLabel; modelVersion?: string | null }) {
+  const isURLNet = modelVersion?.startsWith("urlnet:") ?? false;
+  if (isURLNet) {
+    const flagged = label === "phishing" || label === "malicious";
+    return <span className={flagged ? "pill-phishing" : "pill-safe"}>{flagged ? "URLNET: ĐÃ GẮN CỜ" : "URLNET: CHƯA GẮN CỜ"}</span>;
+  }
   const text = ({ phishing: "LỪA ĐẢO", malicious: "ĐỘC HẠI", suspicious: "ĐÁNG NGỜ", safe: "AN TOÀN" } as Record<ResultLabel, string>)[label] ?? label.toUpperCase();
   const cls = label === "phishing" || label === "malicious" ? "pill-phishing" : label === "suspicious" ? "pill-suspicious" : "pill-safe";
   return <span className={cls}>{text}</span>;

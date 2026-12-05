@@ -33,7 +33,7 @@ export interface ScanResult {
   input_data?: string | null;
   can_feedback: boolean;
   has_feedback?: boolean;
-  analysis?: C3Analysis | URLAnalysis | null;
+  analysis?: C3Analysis | URLAnalysis | URLNetAnalysis | null;
 }
 
 export interface GuestScanView {
@@ -57,7 +57,7 @@ export interface EmailEngine {
   message: string;
 }
 export interface URLEngine {
-  provider: "c3_url";
+  provider: "c3_url" | "urlnet";
   default_model: string;
   status: "ready" | "not_configured" | "unavailable";
   message: string;
@@ -76,6 +76,27 @@ export interface URLAnalysis {
   url: string;
   is_phishing: boolean;
   risk_score: number;
+}
+export interface URLNetAnalysis {
+  provider: "urlnet";
+  score_kind: "logit_margin";
+  scope: "url_only";
+  calibrated: false;
+  fetches_url: false;
+  model: "E240" | "C120";
+  model_revision: string;
+  inference_fingerprint: string;
+  url: string;
+  flagged: boolean;
+  raw_margin: number;
+  decision_threshold: number;
+  // Display-only sigmoid values. They are deliberately not probabilities.
+  risk_score: number;
+  threshold: number;
+  score_type: "logit1_minus_logit0_not_probability";
+  limits: { char_cut: boolean; word_cut: boolean; subword_cut: boolean };
+  scheme: string;
+  note: string;
 }
 export interface C3Analysis {
   provider: "c3";
@@ -108,7 +129,7 @@ export interface ShapExplanation {
   scan_id: string;
   status: ShapStatus;
   explainer_type: string | null;
-  explanation_data: { top_factors: ShapFactor[]; base_value?: number; served_from_cache?: boolean; c3_explanation?: C3Explanation | null; analysis?: C3Analysis | URLAnalysis | null } | null;
+  explanation_data: { top_factors?: ShapFactor[]; base_value?: number; served_from_cache?: boolean; c3_explanation?: C3Explanation | null; analysis?: C3Analysis | URLAnalysis | URLNetAnalysis | null } | null;
   error_message: string | null;
   completed_at: string | null;
 }
